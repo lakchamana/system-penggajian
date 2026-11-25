@@ -46,11 +46,10 @@ module.exports=async function verifyLayout(page,base,fixture,output){
  await page.goto(base+'/transaksi/form');
  const context=page.locator('.payroll-context');
  const fields=await context.locator('.context-field').evaluateAll(elements=>elements.map(element=>{const r=element.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width};}));
- for(const field of fields.slice(0,4))expect(field.y).toBe(fields[0].y);
+ for(const field of fields.slice(0,3))expect(field.y).toBe(fields[0].y);
  expect(Math.abs(fields[0].width-fields[1].width)).toBeLessThan(1);
- expect(Math.abs(fields[2].width-fields[3].width)).toBeLessThan(1);
  expect(fields[2].width).toBeGreaterThan(fields[0].width*1.9);
- expect(fields[4].y).toBe(fields[5].y);
+ expect(fields[3].y).toBe(fields[4].y);
  for(const control of await context.locator(':is(.form-control,button.select-dropdown-toggle):visible').all())expect(Math.round((await control.boundingBox()).height)).toBe(48);
  await expect(page.getByRole('button',{name:'Cari',exact:true})).toHaveCount(0);await expect(page.locator('#employee-picker')).toHaveCount(0);
  await checkYear('form-year');
@@ -117,7 +116,7 @@ module.exports=async function verifyLayout(page,base,fixture,output){
   const positions=await page.locator('.context-field').evaluateAll(elements=>elements.map(element=>element.getBoundingClientRect().y));
   if(width<768)for(let i=1;i<positions.length;i++)expect(positions[i]).toBeGreaterThan(positions[i-1]);
   else if(width<1200){expect(positions[0]).toBe(positions[1]);expect(positions[2]).toBe(positions[3]);}
-  for(const id of ['form-month','form-department','calculation-mode','employee-nip']){
+  for(const id of ['form-month','form-department','employee-nip']){
    const toggle=page.locator('#'+id+'-toggle');await toggle.scrollIntoViewIfNeeded();await toggle.click();
    const menu=page.locator('#'+id+'-options');await expect(menu).toBeVisible();
    const bounds=await menu.boundingBox(),field=await toggle.locator('..').boundingBox();

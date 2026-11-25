@@ -94,18 +94,40 @@ test.describe.serial('Penggajian with restored source fixtures',()=>{
   await page.goto('/migrasi');await expect(page.getByText('19 tabel terarsip')).toBeVisible();await expect(page.getByText('485 baris arsip',{exact:true})).toBeVisible();
   await page.goto('/arsip?table=dbo.Sheet1%24');await expect(page.locator('h1')).toContainText('Sheet1$');
  });
- test('master CRUD preserves leading zero NIP and validates dependencies',async({page})=>{
+ test('master CRUD preserves leading zero NIP and validates dependencies',async({page,browser,baseURL})=>{
   await page.goto('/master/bagian?new=1');await page.getByLabel('Kode bagian').fill('TQA01');await page.getByLabel('Nama bagian').fill('Bagian pengujian');await page.getByRole('button',{name:'Simpan data'}).click();await expect(page.locator('.alert-success')).toContainText('disimpan');await closeFeedback(page);
   await page.goto('/master/karyawan?new=1');await page.locator('#master-nip').fill('000000000000001');await page.getByLabel('Nama lengkap').fill('Karyawan <Uji>');await page.locator('#master-kd_bagian-toggle').click();await page.locator('#master-kd_bagian-options [data-select-value="TQA01"]').click();await page.locator('#master-gapok').fill('1000000');await page.locator('#master-t_harian').fill('20000');await expect(page.locator('#master-gapok')).toHaveValue('1.000.000');await expect(page.locator('#master-t_harian')).toHaveValue('20.000');await page.getByRole('button',{name:'Simpan Karyawan & Akun'}).click();await expect(page.locator('tbody')).toContainText('000000000000001');await expect(page.locator('tbody')).toContainText('Karyawan <Uji>');expect(await page.locator('tbody script').count()).toBe(0);await closeFeedback(page);
   await page.goto('/master/tunj_konsumsi');
   await expect(page.getByRole('heading',{name:'Tarif yang sedang berlaku'})).toBeVisible();
+  await page.locator('.consumption-legacy summary').click();
+  await expect(page.locator('.consumption-legacy table')).toBeVisible();
+  await page.locator('.consumption-legacy summary').click();
   await page.setViewportSize({width:360,height:840});
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.setViewportSize({width:1600,height:1000});
   const rate=page.getByLabel('Tarif per hari masuk');
   const qa=page.locator('input[name="departments[]"][value="TQA01"]');
   const other=page.locator('input[name="departments[]"]:not([value="TQA01"])').first();
-  await rate.fill('12000');await qa.check();await other.check();
+  const search=page.getByRole('searchbox',{name:'Cari bagian'});
+  const selectedCount=page.locator('[data-consumption-count]');
+  const mobile=await browser.newContext({baseURL,storageState:state,hasTouch:true,isMobile:true,viewport:{width:360,height:780}});
+  try{
+   const phone=await mobile.newPage();await phone.goto('/master/tunj_konsumsi');
+   await phone.getByRole('searchbox',{name:'Cari bagian'}).fill('TQA01');
+   await phone.locator('[data-consumption-option]:visible').tap();
+   await expect(phone.locator('[data-consumption-count]')).toHaveText('1 bagian dipilih');
+   await expect(phone.locator('.consumption-option input:checked')).toHaveCount(1);
+   await phone.screenshot({path:'storage/qa/consumption-mobile.png',fullPage:true});
+  }finally{await mobile.close();}
+  await rate.fill('12000');await other.check();
+  await search.fill('Bagian pengujian');
+  await expect(other).toBeHidden();
+  await search.press('Enter');await expect(page.locator('[data-consumption-option]:visible')).toHaveCount(1);
+  await qa.focus();await qa.press('Space');await expect(selectedCount).toHaveText('2 bagian dipilih');
+  await search.fill('tidak-ada-bagian');await expect(page.getByText('Tidak ada bagian yang cocok.')).toBeVisible();
+  await search.fill('TQA01');await expect(qa).toBeChecked();await expect(other).toBeHidden();
+  await search.fill('');await page.screenshot({path:'storage/qa/consumption-desktop.png',fullPage:true});
+  await search.fill('TQA01');
   await page.getByRole('button',{name:'Simpan tarif konsumsi'}).click();await closeFeedback(page);
   await expect(qa).toBeChecked();await expect(other).toBeChecked();
   await expect(page.getByRole('heading',{name:'Tarif yang sedang berlaku'})).toHaveCount(0);
@@ -117,6 +139,10 @@ test.describe.serial('Penggajian with restored source fixtures',()=>{
   expect(invalid.status()).toBe(422);
   await page.reload();await expect(qa).toBeChecked();await expect(other).toBeChecked();
   await expect(rate).toHaveValue('12.000');
+  await page.goto('/transaksi/form?bulan=10&tahun=2026&bagian=TQA01');
+  await page.getByLabel('NIP karyawan',{exact:true}).fill('000000000000001');
+  await page.getByLabel('Hari efektif',{exact:true}).fill('21');await page.getByLabel('Masuk kerja',{exact:true}).fill('21');
+  await expect(page.locator('#payroll-t_konsumsi')).toHaveValue('252.000');
   await page.goto('/master/bagian?q=TQA01');await page.getByRole('button',{name:'Hapus TQA01',exact:true}).click();await expect(page.locator('#feedback-modal')).toBeVisible();await page.locator('#feedback-modal').getByRole('button',{name:'Ya, hapus',exact:true}).click();await expect(page.locator('#feedback-modal .feedback-message')).toContainText('masih menerima tunjangan konsumsi');await closeFeedback(page);
   await page.goto('/master/tunj_konsumsi');await qa.uncheck();await other.uncheck();
   await page.getByRole('button',{name:'Simpan tarif konsumsi'}).click();await closeFeedback(page);
@@ -134,12 +160,12 @@ test.describe.serial('Penggajian with restored source fixtures',()=>{
   await expect(menu.locator('.dropdown-item:visible .employee-option-department')).toHaveText('Bagian: Bagian pengujian');
   await expect(page.locator('#employee-name')).toHaveValue('');await page.waitForTimeout(650);expect(requests).toEqual([]);
   await input.fill('karyawan-tidak-ditemukan');await expect(menu.locator('.dropdown-item:visible')).toHaveCount(0);await expect(menu.locator('.select-dropdown-empty')).toBeVisible();
-  await page.getByRole('button',{name:'Muat komponen master',exact:true}).click();await closeFeedback(page);expect(requests).toEqual([]);
+  await page.getByRole('button',{name:'Simpan penghasilan',exact:true}).click();await closeFeedback(page);expect(requests).toEqual([]);
   await input.fill('Karyawan <Uji>');await input.press('ArrowDown');await page.keyboard.press('Enter');
   await expect(input).toHaveValue('000000000000001');await expect(page.locator('#employee-name')).toHaveValue('Karyawan <Uji>');
   await expect(page.locator('#form-department')).toHaveValue('TQA01');await expect(menu).toBeHidden();
   await page.getByLabel('Hari efektif',{exact:true}).fill('21');await page.getByLabel('Masuk kerja',{exact:true}).fill('21');
-  await page.getByRole('button',{name:'Muat komponen master',exact:true}).click();await expect(page.locator('[data-total=tbersih]')).toHaveText('Rp 1.420.000');
+  await expect(page.locator('[data-total=tbersih]')).toHaveText('Rp 1.420.000');
   expect(requests.every(body=>body.includes('name="nip"\r\n\r\n000000000000001\r\n'))).toBe(true);
   await input.click();await expect(menu.locator('.dropdown-item:visible')).toHaveCount(1);await page.keyboard.press('Escape');
   const other=await page.locator('#form-department option').evaluateAll(options=>options.find(option=>option.value&&option.value!=='TQA01').value);
@@ -165,38 +191,40 @@ test.describe.serial('Penggajian with restored source fixtures',()=>{
   await expect(employeeToggle).toContainText('Karyawan <Uji>');
   await page.goto('/transaksi/form?bulan=10&tahun=2026&bagian=TQA01');
   await page.getByLabel('NIP karyawan',{exact:true}).fill('000000000000001');await page.getByLabel('Hari efektif',{exact:true}).fill('21');await page.getByLabel('Masuk kerja',{exact:true}).fill('21');
-  await page.getByRole('button',{name:'Muat komponen master',exact:true}).click();await expect(page.locator('[data-total=tbersih]')).toHaveText('Rp 1.420.000');
-  await expect(page.locator('#form-department-toggle')).toContainText('Bagian pengujian');await expect(page.locator('#calculation-mode-toggle')).toContainText('Hitung dari master saat ini');
-  await page.locator('#calculation-mode-toggle').click();await page.locator('#calculation-mode-options [data-select-value="manual"]').click();
-  await expect(page.getByLabel('Gaji pokok',{exact:true})).not.toHaveAttribute('readonly');expect(failures).toEqual([]);
+  await expect(page.locator('[data-total=tbersih]')).toHaveText('Rp 1.420.000');
+  await expect(page.locator('#form-department-toggle')).toContainText('Bagian pengujian');
+  await expect(page.locator('#calculation-mode')).toHaveCount(0);
+  await expect(page.getByLabel('Gaji pokok',{exact:true})).not.toBeEditable();expect(failures).toEqual([]);
  });
- test('formatted integer inputs preserve precision, editing and raw calculation requests',async({page})=>{
+ test('quantity placeholders and integer formatting preserve raw requests without posting amounts',async({page})=>{
   await page.goto('/transaksi/form?bulan=10&tahun=2026&bagian=TQA01');
+  await expect(page.getByLabel('Hari efektif',{exact:true})).toHaveValue('');
+  await expect(page.getByLabel('Hari efektif',{exact:true})).toHaveAttribute('placeholder','0');
+  await expect(page.locator('#payroll-lain1')).toHaveValue('');
+  await expect(page.locator('#payroll-lain1')).toHaveAttribute('placeholder','0');
   await page.getByLabel('NIP karyawan',{exact:true}).fill('000000000000001');await page.getByLabel('Hari efektif',{exact:true}).fill('21');await page.getByLabel('Masuk kerja',{exact:true}).fill('21');
-  await page.locator('#calculation-mode-toggle').click();await page.locator('#calculation-mode-options [data-select-value="manual"]').click();
-  await expect(page.getByLabel('Gaji pokok',{exact:true})).not.toHaveAttribute('readonly');
-  const amount=page.getByLabel('Gaji pokok',{exact:true});
-  const calculated=async(raw,formatted,expectedStatus=200)=>{
-   const response=page.waitForResponse(r=>r.url().endsWith('/api/hitung')&&r.request().method()==='POST'&&r.request().postData()?.includes('name="gapok"\r\n\r\n'+raw+'\r\n'));
-   await amount.fill(raw);await expect(amount).toHaveValue(formatted);const result=await response;expect(result.status()).toBe(expectedStatus);const data=await result.json();if(expectedStatus===200)expect(data.values.gapok).toBe(raw);else expect(data.issues[0].code).toBe('negative_amount');
-   expect(await page.locator('#payroll-form').evaluate(form=>new FormData(form).get('gapok'))).toBe(raw);
-  };
-  await calculated('100000','100.000');
-  await amount.evaluate(input=>input.setSelectionRange(1,1));await page.keyboard.insertText('2');await expect(amount).toHaveValue('1.200.000');expect(await amount.evaluate(input=>input.selectionStart)).toBe(3);
-  await amount.fill('1234567');await amount.evaluate(input=>input.setSelectionRange(2,2));await page.keyboard.press('Backspace');await expect(amount).toHaveValue('234.567');
-  await amount.evaluate(input=>input.select());await amount.evaluate(input=>{const data=new DataTransfer();data.setData('text/plain','100.000');input.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:data}));});await expect(amount).toHaveValue('100.000');
-  await calculated('999999999999999999','999.999.999.999.999.999');await calculated('-100000','-100.000',422);
-  await amount.fill('1e10');expect(await amount.evaluate(input=>input.validity.valid)).toBe(false);
-  await amount.fill('100000');await amount.evaluate(input=>input.select());await amount.evaluate(input=>{const data=new DataTransfer();data.setData('text/plain','1,50');input.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:data}));});await expect(amount).toHaveValue('100.000');expect(await amount.evaluate(input=>input.validity.valid)).toBe(false);await closeFeedback(page);
-  await amount.fill('');await expect(amount).toHaveValue('');expect(await amount.evaluate(input=>input.validity.valid)).toBe(true);
+  const quantity=page.getByLabel('Jumlah infal',{exact:true});
+  await quantity.fill('100000');await expect(quantity).toHaveValue('100.000');
+  await quantity.evaluate(input=>input.setSelectionRange(1,1));await page.keyboard.insertText('2');await expect(quantity).toHaveValue('1.200.000');
+  expect(await quantity.evaluate(input=>input.selectionStart)).toBe(3);
+  await quantity.fill('1234567');await quantity.evaluate(input=>input.setSelectionRange(2,2));await page.keyboard.press('Backspace');await expect(quantity).toHaveValue('234.567');
+  const raw='999999999999999999';
+  const response=page.waitForResponse(r=>r.url().endsWith('/api/hitung')&&r.request().postData()?.includes('name="infal"\r\n\r\n'+raw+'\r\n'));
+  await quantity.fill(raw);await expect(quantity).toHaveValue('999.999.999.999.999.999');
+  expect((await response).status()).toBe(422);
+  const formData=await page.locator('#payroll-form').evaluate(form=>Object.fromEntries(new FormData(form)));
+  expect(formData.infal).toBe(raw);expect(formData.gapok).toBeUndefined();
+  await quantity.fill('1e10');expect(await quantity.evaluate(input=>input.validity.valid)).toBe(false);
+  await quantity.fill('');await expect(quantity).toHaveValue('');await expect(page.locator('#payroll-gapok')).toHaveValue('1.000.000');
  });
  test('server calculations, duplicate period, history after tariff changes, and cancellation',async({page})=>{
-  await page.goto('/transaksi/form?bulan=10&tahun=2026&bagian=TQA01');await page.getByLabel('NIP karyawan',{exact:true}).fill('000000000000001');await page.getByLabel('Hari efektif',{exact:true}).fill('21');await page.getByLabel('Masuk kerja',{exact:true}).fill('21');await page.getByRole('button',{name:'Muat komponen master'}).click();await expect(page.locator('[data-total=tbersih]')).toHaveText('Rp 1.420.000');
+  await page.goto('/transaksi/form?bulan=10&tahun=2026&bagian=TQA01');await page.getByLabel('NIP karyawan',{exact:true}).fill('000000000000001');await page.getByLabel('Hari efektif',{exact:true}).fill('21');await page.getByLabel('Masuk kerja',{exact:true}).fill('21');await expect(page.locator('[data-total=tbersih]')).toHaveText('Rp 1.420.000');
   await page.getByRole('button',{name:'Simpan penghasilan'}).click();await expect(page.locator('.alert-success')).toContainText('disimpan');await closeFeedback(page);const savedUrl=page.url();
   await page.goto('/transaksi/form?bulan=10&tahun=2026&bagian=TQA01');await page.getByLabel('NIP karyawan',{exact:true}).fill('000000000000001');await page.getByLabel('Hari efektif',{exact:true}).fill('21');await page.getByLabel('Masuk kerja',{exact:true}).fill('21');await page.getByRole('button',{name:'Simpan penghasilan'}).click();await expect(page.locator('#feedback-modal .feedback-message')).toContainText('sudah memiliki transaksi');await closeFeedback(page);
   await page.goto('/master/karyawan?q=000000000000001');await page.getByRole('link',{name:'Ubah 000000000000001',exact:true}).click();await page.locator('#master-gapok').fill('2000000');await page.getByRole('button',{name:'Simpan data'}).click();await closeFeedback(page);
-  await page.goto(savedUrl);await expect(page.locator('[data-total=tbersih]')).toHaveText('Rp 1.420.000');await expect(page.locator('#calculation-mode')).toHaveValue('manual');await expect(page.locator('#form-month-toggle')).toBeDisabled();await expect(page.locator('#form-department-toggle')).toBeDisabled();
-  await page.getByLabel('Gaji pokok',{exact:true}).fill('9999');await page.getByRole('link',{name:'Batal',exact:true}).click();await page.goto(savedUrl);await expect(page.getByLabel('Gaji pokok',{exact:true})).toHaveValue('1.000.000');
+  await page.goto(savedUrl);await expect(page.locator('[data-total=tbersih]')).toHaveText('Rp 1.420.000');await expect(page.locator('#calculation-mode')).toHaveCount(0);await expect(page.locator('#form-month-toggle')).toBeDisabled();await expect(page.locator('#form-department-toggle')).toBeDisabled();
+  await page.getByLabel('Masuk kerja',{exact:true}).fill('20');await expect(page.locator('#payroll-gapok')).toHaveValue('2.000.000');
+  await page.getByRole('link',{name:'Batal',exact:true}).click();await page.goto(savedUrl);await expect(page.getByLabel('Gaji pokok',{exact:true})).toHaveValue('1.000.000');
  });
  test('report dropdowns share employee search and submit the original NIP and filters',async({page})=>{
   await page.goto('/laporan?type=slip_karyawan&bulan=10&tahun=2026');

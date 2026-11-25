@@ -43,6 +43,7 @@ document.addEventListener('DOMContentLoaded', function () {
    }
    item.resolve(accepted);runQueue();
   },{once:true});
+  document.querySelectorAll('[data-bs-toggle="dropdown"].show').forEach(toggle=>bootstrap.Dropdown.getInstance(toggle)?.hide());
   modal.show();
  };
  window.payrollFeedback={show:showFeedback};
@@ -83,95 +84,133 @@ document.addEventListener('DOMContentLoaded', function () {
  },true);
  const form=document.getElementById('payroll-form');
  if(form){
-  const mode=form.querySelector('[name=calculation_mode]'),tokenInput=form.querySelector('[name=confirmation_token]'),acceptedInput=form.querySelector('[name=warnings_accepted]');
-  const status=document.getElementById('calculation-status'),inline=document.getElementById('calculation-message'),loadButton=document.getElementById('load-components'),saveButton=form.querySelector('[type=submit]');
-  const derived=['gapok','t_jabatan','t_harian','t_konsumsi','ulembur','uinfal','uovertime','absensi','kelebihan','p_anak','pinjaman_bsm','arisan','pinjaman_lunak','plain'];
-  let timer,abortController,revision=0,busy=false,lastMode=mode.value;
-  const sourceFields=[['karyawan','t_harian','Tarif harian karyawan'],['karyawan','t_lembur','Tarif lembur karyawan'],['tunj_konsumsi','jumlah','Tarif konsumsi bagian'],['tunj_infal','jumlah','Tarif infal bagian'],['tunj_overtime','jumlah','Tarif overtime bagian']];
-  const updateMode=()=>{for(const field of derived){const input=form.querySelector('[name="'+field+'"]');if(input)input.readOnly=mode.value==='master';}form.querySelector('[name=lain1]').readOnly=false;};
-  const invalidate=()=>{revision++;abortController?.abort();loadButton.disabled=false;tokenInput.value='';acceptedInput.value='0';status.textContent='Ada perubahan; ringkasan akan diperiksa kembali.';};
-  const apply=data=>{
-   for(const [field,value] of Object.entries(data.values||{})){
-    const input=form.querySelector('[name="'+field+'"]');
-    if(input){setNumberInputValue(input,value);syncDropdown(input);}
-    const output=document.querySelector('[data-total="'+field+'"]');if(output)output.textContent=rupiah(value);
-   }
-   tokenInput.value=data.confirmation_token||'';acceptedInput.value=data.acknowledged?'1':'0';
-   status.textContent='Komponen dan total sudah diperiksa server.';
-   const notices=(data.issues||[]).map(issue=>issue.message);
-   inline.hidden=!notices.length&&!data.notice;inline.textContent=notices.join(' ')||data.notice||'';inline.className='alert alert-'+(notices.length?'warning':'info');
-   const sources=document.getElementById('rate-sources');
-   if(sources&&data.snapshot?.mode==='master'){
-    sources.replaceChildren();
-    for(const [table,field,label] of sourceFields){const row=document.createElement('div');const value=data.snapshot.sources?.[table]?.[field];row.textContent=label+': '+(value===null||value===undefined?'Belum diatur':rupiah(value));sources.append(row);}
-   }else if(sources&&data.snapshot?.mode==='manual'){sources.textContent='Komponen diisi manual; tidak memakai tarif master untuk perhitungan ini.';}
+  const tokenInput=form.querySelector('[name=confirmation_token]');
+  const acceptedInput=form.querySelector('[name=warnings_accepted]');
+  const status=document.getElementById('calculation-status');
+  const inline=document.getElementById('calculation-message');
+  const saveButton=form.querySelector('[type=submit]');
+  const effective=form.querySelector('[name=hefektif]');
+  const resultFields=[...form.querySelectorAll('[data-payroll-result]')];
+  const totals=[...form.querySelectorAll('[data-total]')];
+  const storedTotals=totals.map(output=>output.textContent);
+  const rateSummary=form.querySelector('[data-rate-summary]');
+  const rateRows=[...form.querySelectorAll('[data-rate-table]')];
+  const storedRates=rateRows.map(row=>({hidden:row.hidden,amount:row.querySelector('span').textContent}));
+  const storedRateSummary=rateSummary.textContent;
+  let timer,abortController,revision=0,busy=false;
 
+  const restoreResults=()=>{
+   for(const field of resultFields)field.value=field.defaultValue;
+   totals.forEach((output,index)=>{output.textContent=storedTotals[index];});
+   rateRows.forEach((row,index)=>{row.hidden=storedRates[index].hidden;row.querySelector('span').textContent=storedRates[index].amount;});
+   rateSummary.textContent=storedRateSummary;
   };
-  const calculate=async options=>{
-   options=options||{};clearTimeout(timer);abortController?.abort();abortController=new AbortController();const current=++revision;
-   if(payrollEmployeeSelection&&!payrollEmployeeSelection.isValid()){
-    loadButton.disabled=false;
-    status.textContent='Pilih karyawan untuk memeriksa perhitungan.';
-    if(options.explicit)form.querySelector('[name=nip]').reportValidity();
-    return null;
+  const showInline=message=>{
+   inline.hidden=!message;
+   inline.textContent=message;
+  };
+  const apply=data=>{
+   for(const field of resultFields){
+    const value=data.values[field.dataset.payrollResult];
+    field.value=value===null||String(value)==='0'?'':groupInteger(String(value));
    }
-   loadButton.disabled=true;
+   for(const output of totals)output.textContent=rupiah(data.values[output.dataset.total]);
+   const sources=data.snapshot?.sources;
+   const hasRates=Boolean(sources&&Object.keys(sources).length);
+   rateSummary.textContent=hasRates
+    ? (data.unchanged?'Tarif saat transaksi disimpan':'Tarif Master untuk perhitungan ini')
+    : storedRateSummary;
+   for(const row of rateRows){
+    const value=sources?.[row.dataset.rateTable]?.[row.dataset.rateField];
+    row.hidden=!hasRates;
+    row.querySelector('span').textContent=value==null?'Belum diatur':rupiah(value);
+   }
+   tokenInput.value=data.confirmation_token||'';
+   acceptedInput.value=data.acknowledged?'1':'0';
+   status.textContent=data.unchanged?'Menampilkan nominal tersimpan.':'Hasil dari Master, siap diperiksa.';
+   showInline((data.issues||[]).map(issue=>issue.message).join(' '));
+  };
+  const calculate=async (explicit=false)=>{
+   clearTimeout(timer);
+   abortController?.abort();
+   const controller=new AbortController();
+   abortController=controller;
+   const current=++revision;
+   status.textContent='Sedang menghitung…';
    try{
-    const body=new FormData(form);body.set('load_defaults',mode.value==='master'?'1':'0');
-    const response=await fetch(appUrl('api/hitung'),{method:'POST',body,headers,signal:abortController.signal});const data=await readResponse(response);
+    const body=new FormData(form);
+    const response=await fetch(appUrl('api/hitung'),{method:'POST',body,headers,signal:controller.signal});
+    const data=await readResponse(response);
     if(current!==revision)return null;
     if(!response.ok)throw {...data,status:response.status};
-    if(options.apply!==false)apply(data);return data;
+    apply(data);
+    return data;
    }catch(error){
-    if(error.name==='AbortError')return null;
-    inline.hidden=false;inline.className='alert alert-warning';inline.textContent=error.error||error.message||'Perhitungan belum berhasil. Input tetap tersedia.';
-    status.textContent='Ringkasan belum valid; belum ada data yang disimpan.';
-    if(options.explicit)await fail(error,'Perhitungan belum berhasil.');return null;
-   }finally{if(current===revision)loadButton.disabled=false;}
-  };
-  const warning=data=>({severity:'warning',title:'Periksa sebelum menyimpan',message:'Bruto '+rupiah(data.values.tpenghasilan)+', potongan '+rupiah(data.values.tpotongan)+', bersih '+rupiah(data.values.tbersih)+'. Periksa kondisi berikut sebelum melanjutkan.',issues:data.issues||[],confirmation:true});
-  const loadMaster=async()=>{
-   const previousMode=lastMode,previousToken=tokenInput.value,previousAccepted=acceptedInput.value;
-   mode.value='master';syncDropdown(mode);updateMode();
-   const data=await calculate({explicit:true,apply:false});
-   if(!data){mode.value=previousMode;syncDropdown(mode);updateMode();return;}
-   if(data.issues?.length&&!data.acknowledged){
-    const accepted=await showFeedback({...warning(data),primaryLabel:form.dataset.recordId!=='0'?'Hitung ulang':'Gunakan hasil'});
-    if(!accepted){mode.value=previousMode;tokenInput.value=previousToken;acceptedInput.value=previousAccepted;syncDropdown(mode);updateMode();return;}
-    apply(data);acceptedInput.value='1';
-   }else apply(data);
-   lastMode=mode.value;
-  };
-  updateMode();
-  mode.addEventListener('change',async()=>{if(mode.value==='master'){await loadMaster();return;}lastMode=mode.value;invalidate();updateMode();await calculate();});
-  loadButton.addEventListener('click',loadMaster);
-  form.addEventListener('input',event=>{
-   if(!event.target.matches('[data-payroll-value],[name=bulan],[name=tahun],[name=nip],[name=bagian]'))return;
-   invalidate();clearTimeout(timer);
-   if(payrollEmployeeSelection&&!payrollEmployeeSelection.isValid()){
-    inline.hidden=true;status.textContent='Pilih karyawan untuk memeriksa perhitungan.';return;
+    if(current!==revision||error.name==='AbortError')return null;
+    restoreResults();
+    showInline(error.error||error.message||'Perhitungan belum berhasil.');
+    status.textContent='Periksa isian untuk memperbarui hasil.';
+    if(explicit)await fail(error,'Perhitungan belum berhasil.');
+    return null;
    }
-   timer=setTimeout(()=>calculate(),450);
+  };
+  const warning=data=>({
+   severity:'warning',title:'Periksa sebelum menyimpan',
+   message:'Bruto '+rupiah(data.values.tpenghasilan)+', potongan '+rupiah(data.values.tpotongan)+', bersih '+rupiah(data.values.tbersih)+'.',
+   issues:data.issues||[],confirmation:true,
+  });
+  form.addEventListener('input',event=>{
+   if(!event.target.matches('[data-payroll-quantity],[name=bulan],[name=tahun],[name=nip],[name=bagian]'))return;
+   clearTimeout(timer);
+   revision++;
+   abortController?.abort();
+   tokenInput.value='';
+   acceptedInput.value='0';
+   showInline('');
+   if(payrollEmployeeSelection&&!payrollEmployeeSelection.isValid()){
+    restoreResults();
+    status.textContent='Pilih karyawan untuk melihat hasil.';
+    return;
+   }
+   if(!/[1-9]/.test(effective.value)||form.querySelector('[data-payroll-quantity]:invalid,#form-year:invalid')){
+    restoreResults();
+    status.textContent='Isi kehadiran yang valid untuk melihat hasil terbaru.';
+    return;
+   }
+   status.textContent='Sedang menghitung…';
+   timer=setTimeout(calculate,450);
   });
   form.addEventListener('submit',async event=>{
-   event.preventDefault();if(busy)return;busy=true;saveButton.disabled=true;
+   event.preventDefault();
+   if(busy)return;
+   busy=true;
+   saveButton.disabled=true;
    try{
-    let calculation=await calculate({explicit:true});if(!calculation)return;
-    if(calculation.issues?.length&&!calculation.acknowledged){if(!await showFeedback(warning(calculation)))return;acceptedInput.value='1';}
+    let calculation=await calculate(true);
+    if(!calculation)return;
+    if(calculation.issues?.length&&!calculation.acknowledged){
+     if(!await showFeedback(warning(calculation)))return;
+     acceptedInput.value='1';
+    }
     while(true){
-     const body=new FormData(form);form.inert=true;
+     const body=new FormData(form);
+     form.inert=true;
      let response,data;
-     try{response=await fetch(form.getAttribute('action')||location.href,{method:'POST',body,headers});data=await readResponse(response);}
-     finally{form.inert=false;}
+     try{
+      response=await fetch(form.getAttribute('action')||location.href,{method:'POST',body,headers});
+      data=await readResponse(response);
+     }finally{form.inert=false;}
      if(response.ok&&data.saved){location.assign(data.redirect);return;}
      if(data.requires_confirmation){
-      calculation=data.calculation||data;apply(calculation);
+      calculation=data.calculation||data;
+      apply(calculation);
       if(!await showFeedback(warning(calculation)))return;
-      acceptedInput.value='1';continue;
+      acceptedInput.value='1';
+      continue;
      }
      throw {...data,status:response.status};
     }
-   }catch(error){await fail(error,'Penyimpanan belum dapat dipastikan. Input tetap tersedia; periksa daftar transaksi sebelum mencoba lagi.');}
+   }catch(error){await fail(error,'Penghasilan belum berhasil disimpan. Periksa daftar transaksi sebelum mencoba lagi.');}
    finally{busy=false;saveButton.disabled=false;form.inert=false;}
   });
  }

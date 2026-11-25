@@ -25,8 +25,8 @@ final class PayrollWorkflow
         $db->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
         $db->beginTransaction();
         try {
-            [$before, $employee] = $this->records($request, false);
-            $result = (new PayrollCalculator())->evaluate($input, $request['mode'] === 'master', ['before' => $before, 'month' => $request['bulan'], 'year' => $request['tahun']]);
+            [$before] = $this->records($request, false);
+            $result = (new PayrollCalculator())->evaluate($input, true, ['before' => $before, 'month' => $request['bulan'], 'year' => $request['tahun']]);
             $identity = $this->identity($request, $before);
             $db->commit();
         } catch (Throwable $exception) {
@@ -50,10 +50,12 @@ final class PayrollWorkflow
             $db->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
             $db->beginTransaction();
             [$before, $employee] = $this->records($request, true);
-            $statement = $db->prepare('SELECT id FROM penghasilan WHERE nip=? AND CAST(bulan AS UNSIGNED)=? AND CAST(tahun AS UNSIGNED)=? AND id<>? FOR UPDATE');
-            $statement->execute([$request['nip'], $request['bulan'], $request['tahun'], $request['id']]);
-            if ($statement->fetchColumn()) throw new PayrollValidationException('NIP dan periode ini sudah memiliki transaksi. Buka transaksi tersimpan untuk mengubahnya.', 'nip', 'duplicate_period');
-            $result = (new PayrollCalculator())->evaluate($input, $request['mode'] === 'master', ['before' => $before, 'month' => $request['bulan'], 'year' => $request['tahun']]);
+            $result = (new PayrollCalculator())->evaluate($input, true, ['before' => $before, 'month' => $request['bulan'], 'year' => $request['tahun']]);
+            if (!$result['unchanged']) {
+                $statement = $db->prepare('SELECT id FROM penghasilan WHERE nip=? AND CAST(bulan AS UNSIGNED)=? AND CAST(tahun AS UNSIGNED)=? AND id<>? FOR UPDATE');
+                $statement->execute([$request['nip'], $request['bulan'], $request['tahun'], $request['id']]);
+                if ($statement->fetchColumn()) throw new PayrollValidationException('NIP dan periode ini sudah memiliki transaksi. Buka transaksi tersimpan untuk mengubahnya.', 'nip', 'duplicate_period');
+            }
             $identity = $this->identity($request, $before);
             [$token, $accepted, $valid] = $this->tokenState($input, $result, $identity);
             $requiresAcknowledgement = $result['issues'] !== [] || ($valid && PayrollConfirmation::requiresAcknowledgement($token));
@@ -61,16 +63,18 @@ final class PayrollWorkflow
                 $db->rollBack();
                 return ['saved' => false, 'calculation' => $this->confirmation($result, $identity, $input)];
             }
+            if ($result['unchanged']) {
+                $db->commit();
+                if ($token !== '') PayrollConfirmation::consume($token);
+                return ['saved' => $request['id'], 'calculation' => $result];
+            }
             $snapshot = json_encode($result['snapshot'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-            if ($before !== null && $request['mode'] === 'manual'
-                && $result['calculation_version'] === 'legacy_v1' && $result['issues'] === []
-                && ($before['calculation_snapshot'] ?? null) === null) $snapshot = null;
             $record = [
                 'nip' => $request['nip'],
                 'bulan' => $before !== null ? $before['bulan'] : str_pad((string)$request['bulan'], 2, '0', STR_PAD_LEFT),
                 'tahun' => $before !== null ? $before['tahun'] : (string)$request['tahun'],
                 ...$result['values'],
-                'source' => $before !== null ? $before['source'] : ($request['mode'] === 'master' ? 'calculated' : 'manual'),
+                'source' => $before['source'] ?? 'calculated',
                 'employee_name' => $before !== null ? $before['employee_name'] : $employee['nama'],
                 'department_code' => $before !== null ? $before['department_code'] : $employee['kd_bagian'],
                 'department_name' => $before !== null ? $before['department_name'] : $employee['nama_bagian'],
@@ -111,10 +115,7 @@ final class PayrollWorkflow
         $year = PayrollPeriod::value($input['tahun'] ?? null, 'Tahun', 1900, 9999);
         $department = $this->text($input['bagian'] ?? '', 'bagian', 'Bagian');
         if (strlen($department) > 5) throw new PayrollValidationException('Kode bagian maksimal 5 karakter.', 'bagian', 'invalid_department');
-        $mode = $this->text($input['calculation_mode'] ?? 'manual', 'calculation_mode', 'Mode perhitungan');
-        if (!in_array($mode, ['manual', 'master'], true)) throw new PayrollValidationException('Pilih mode perhitungan yang tersedia.', 'calculation_mode', 'invalid_calculation_mode');
-        if (($input['load_defaults'] ?? '') === '1') $mode = 'master';
-        return ['id' => $id, 'nip' => $nip, 'bulan' => $month, 'tahun' => $year, 'bagian' => $department, 'mode' => $mode];
+        return ['id' => $id, 'nip' => $nip, 'bulan' => $month, 'tahun' => $year, 'bagian' => $department];
     }
 
     private function records(array $request, bool $forUpdate): array
@@ -126,8 +127,8 @@ final class PayrollWorkflow
         }
         $statement = Database::connection()->prepare('SELECT k.nip,k.nama,k.kd_bagian,b.nama_bagian FROM karyawan k LEFT JOIN bagian b ON b.kd_bagian=k.kd_bagian WHERE k.nip=?');
         $statement->execute([$request['nip']]); $employee = $statement->fetch();
-        if (!$employee && ($before === null || $request['mode'] === 'master')) throw new PayrollValidationException('Karyawan tidak ditemukan pada master.', 'nip', 'employee_not_found');
         if ($before === null) {
+            if (!$employee) throw new PayrollValidationException('Karyawan tidak ditemukan pada master.', 'nip', 'employee_not_found');
             if ($request['bagian'] === '' || $request['bagian'] !== $employee['kd_bagian'] || $employee['nama_bagian'] === null) throw new PayrollValidationException('Bagian tidak sesuai dengan karyawan yang dipilih.', 'bagian', 'employee_department_mismatch');
         } elseif ($request['bagian'] !== (string)$before['kd_bagian']) {
             throw new PayrollValidationException('Bagian transaksi tersimpan tidak dapat diganti.', 'bagian', 'immutable_transaction_department');
@@ -144,7 +145,7 @@ final class PayrollWorkflow
             if (is_string($record['calculation_snapshot'] ?? null)) $record['calculation_snapshot'] = json_decode($record['calculation_snapshot'], true, 512, JSON_THROW_ON_ERROR);
             $revision = hash('sha256', json_encode(self::canonical($record), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
         }
-        return ['id' => $request['id'], 'nip' => $request['nip'], 'bulan' => $request['bulan'], 'tahun' => $request['tahun'], 'mode' => $request['mode'], 'before_revision' => $revision];
+        return ['id' => $request['id'], 'nip' => $request['nip'], 'bulan' => $request['bulan'], 'tahun' => $request['tahun'], 'before_revision' => $revision];
     }
 
     private function confirmation(array $result, array $identity, array $input): array
@@ -153,8 +154,7 @@ final class PayrollWorkflow
         if (($token !== '' && !$valid) || ($valid && PayrollConfirmation::requiresAcknowledgement($token) && !$accepted && $result['issues'] === [])) {
             $result['issues'][] = ['code' => 'calculation_changed', 'severity' => 'warning', 'field' => '', 'message' => 'Perhitungan atau data sumber berubah, atau konfirmasi sebelumnya tidak lagi berlaku. Periksa hasil terbaru sebelum menyimpan.'];
         }
-        return [...$result, 'confirmation_token' => PayrollConfirmation::issue($result, $identity), 'acknowledged' => $valid && $accepted,
-            'notice' => $identity['mode'] === 'master' ? 'Komponen dihitung menggunakan master saat ini. Periksa rincian sebelum menyimpan.' : null];
+        return [...$result, 'confirmation_token' => PayrollConfirmation::issue($result, $identity), 'acknowledged' => $valid && $accepted];
     }
 
     private function tokenState(array $input, array $result, array $identity): array

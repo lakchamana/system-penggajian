@@ -279,8 +279,7 @@ async function verify(browser, folder) {
     await expect(page.locator('#payroll-form')).toHaveAttribute('action', prefix + '/transaksi/form');
     await expect(page.locator('[data-nav-group=transaksi]')).toHaveJSProperty('open', true);
     await expect(page.getByRole('navigation', { name: 'Ruang kerja', exact: true }).locator('a[aria-current=page]')).toHaveText('Penggajian');
-    await page.locator('#calculation-mode-toggle').click();
-    await page.locator('#calculation-mode-options [data-select-value="manual"]').click();
+    await expect(page.locator('[name=calculation_mode]')).toHaveCount(0);
     await page.locator('#form-month-toggle').click();
     await page.locator('#form-month-options [data-select-value="1"]').click();
     await page.locator('#form-year').fill('2098');
@@ -288,7 +287,7 @@ async function verify(browser, folder) {
     await page.getByLabel('Masuk kerja', { exact: true }).fill('21');
     await page.locator('#employee-nip').focus();
     await expect(page.locator('#employee-nip-options')).toBeVisible();
-    await page.locator('#employee-nip-options .dropdown-item').first().click();
+    await page.locator('#employee-nip-options [data-select-value="000000000000001"]').click();
     await expect(page.locator('#employee-name')).not.toHaveValue('');
     const calculation = page.waitForResponse(response => response.url() === base + '/api/hitung' && response.request().method() === 'POST');
     await page.getByRole('button', { name: 'Simpan penghasilan', exact: true }).click();

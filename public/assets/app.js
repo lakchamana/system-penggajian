@@ -59,6 +59,27 @@ document.querySelectorAll('[data-sidebar-close]').forEach(button=>button.addEven
 document.addEventListener('keydown',event=>{if(event.key==='Escape')document.querySelector('[data-sidebar-close]')?.click();});
 document.querySelectorAll('[data-auto-submit]').forEach(input=>input.addEventListener('change',()=>input.form.requestSubmit()));
 document.querySelectorAll('[data-password-toggle]').forEach(button=>button.addEventListener('click',()=>{const input=document.getElementById(button.dataset.passwordToggle);input.type=input.type==='password'?'text':'password';button.textContent=input.type==='password'?'Lihat':'Sembunyikan';button.setAttribute('aria-label',input.type==='password'?'Tampilkan kata sandi':'Sembunyikan kata sandi');}));
+const consumptionSearch=document.querySelector('[data-consumption-search]');
+if(consumptionSearch){
+ const form=consumptionSearch.closest('form');
+ const search=consumptionSearch.querySelector('input');
+ const options=[...form.querySelectorAll('[data-consumption-option]')].map(row=>{
+  const checkbox=row.querySelector('input');
+  return {row,checkbox,text:(row.querySelector('strong').textContent+' '+checkbox.value).toLocaleLowerCase('id')};
+ });
+ const count=form.querySelector('[data-consumption-count]');
+ const empty=form.querySelector('[data-consumption-empty]');
+ consumptionSearch.hidden=false;
+ search.addEventListener('input',()=>{
+  const query=search.value.trim().toLocaleLowerCase('id');
+  for(const option of options)option.row.hidden=!option.text.includes(query);
+  empty.hidden=options.some(option=>!option.row.hidden);
+ });
+ search.addEventListener('keydown',event=>{if(event.key==='Enter')event.preventDefault();});
+ form.addEventListener('change',event=>{
+  if(event.target.name==='departments[]')count.textContent=options.filter(option=>option.checkbox.checked).length+' bagian dipilih';
+ });
+}
 document.querySelectorAll('[data-print]').forEach(button=>button.addEventListener('click',()=>window.print()));
 window.addEventListener('beforeprint',()=>{
  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',year:'numeric',month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(part=>[part.type,part.value]));

@@ -20,16 +20,13 @@ async function dismissFeedback(page){
 async function calculate(page,overrides={}){
  return page.request.post('/api/hitung',{form:{...baseInput(overrides),_csrf:await csrf(page)}});
 }
-async function manualForm(page,month='4'){
+async function masterForm(page,month='4'){
  await page.goto(`/transaksi/form?bulan=${month}&tahun=2033&bagian=${QA_DEPARTMENT}`);
  await page.locator('#employee-nip').fill(QA_NIP);
  await page.locator('#employee-nip').press('Tab');
- await page.locator('#calculation-mode-toggle').click();
- await page.locator('#calculation-mode-options [data-select-value="manual"]').click();
  await page.locator('#payroll-hefektif').fill('21');
  await page.locator('#payroll-hmasuk').fill('21');
- await page.locator('#payroll-gapok').fill('100000');
- await expect(page.locator('[data-total="tpenghasilan"]')).toHaveText('Rp 100.000');
+ await expect(page.locator('[data-total="tpenghasilan"]')).toHaveText('Rp 2.420.000');
 }
 async function transactionCount(page,month='4'){
  const response=await page.request.get(`/transaksi?bulan=${month}&tahun=2033&bagian=${QA_DEPARTMENT}&q=${QA_NIP}`);
@@ -66,26 +63,23 @@ test.describe.serial('Accounting validation, confirmation and feedback',()=>{
   expect((await fixture.json()).employees.some(employee=>employee.nip===QA_NIP&&employee.kd_bagian===QA_DEPARTMENT),'Use only the reserved QA employee').toBe(true);
  });
 
- test('API recomputes submitted totals exactly and returns structured accounting errors',async({page})=>{
-  const response=await calculate(page,{gapok:'1000',t_jabatan:'100',plain:'50',tpenghasilan:'tampered',tpotongan:'999999',tbersih:'999999'});
+ test('API ignores submitted modes, amounts and totals and validates quantities',async({page})=>{
+  const response=await calculate(page,{calculation_mode:'manual',load_defaults:'0',gapok:'-1000',t_jabatan:'not-a-number',plain:'50',lain1:'900',tpenghasilan:'tampered',tpotongan:'999999',tbersih:'999999'});
   expect(response.status()).toBe(200);const result=await response.json();
-  expect(result.values).toMatchObject({tpenghasilan:'1100',tpotongan:'50',tbersih:'1050'});
+  expect(result.values).toMatchObject({gapok:'2000000',t_konsumsi:'0',lain1:'0',tpenghasilan:'2420000',tpotongan:'0',tbersih:'2420000'});
   expect(result.calculation_version).toBe('accounting_v2');
-  expect(result.issues).toEqual(expect.arrayContaining([expect.objectContaining({code:'manual_override',severity:'warning'})]));
+  expect(result.issues).toEqual([]);
   expect(result.confirmation_token).toMatch(/^[a-f0-9]{48}$/);
-  const large=await calculate(page,{gapok:'999999999999999999',plain:'1'});
-  expect(large.status()).toBe(200);expect((await large.json()).values.tbersih).toBe('999999999999999998');
-  const zeroRate=await calculate(page,{calculation_mode:'master'});
-  expect(zeroRate.status()).toBe(200);const zeroResult=await zeroRate.json();
-  expect(zeroResult.values.t_konsumsi).toBe('0');expect(zeroResult.issues).toEqual([]);
+  const blanks=await calculate(page,{hijin:'',halpha:'',lembur:'',infal:'',overtime:''});
+  expect(blanks.status()).toBe(200);
+  expect((await blanks.json()).values).toMatchObject({hijin:'0',halpha:'0',lembur:'0',infal:'0',overtime:'0'});
   const cases=[
-   [{gapok:'-1'},'negative_amount','gapok'],
-   [{plain:'-1'},'negative_amount','plain'],
-   [{gapok:'100',plain:'101'},'negative_net','tbersih'],
+   [{hefektif:''},'effective_days_required','hefektif'],
+   [{lembur:'-1'},'negative_attendance','lembur'],
    [{hefektif:'29',hmasuk:'29',bulan:'2',tahun:'2025'},'effective_days_exceed_calendar','hefektif'],
    [{hmasuk:'22'},'attendance_exceeds_effective','hmasuk'],
    [{bulan:'2.5'},'invalid_period','bulan'],
-   [{calculation_mode:'master',infal:'1'},'missing_required_rate','uinfal'],
+   [{infal:'1'},'missing_required_rate','uinfal'],
   ];
   for(const [input,code,field] of cases){
    const rejected=await calculate(page,input);expect(rejected.status()).toBe(422);
@@ -95,9 +89,9 @@ test.describe.serial('Accounting validation, confirmation and feedback',()=>{
 
  test('warning acknowledgement is required and becomes invalid after input changes',async({page})=>{
   expect(await transactionCount(page,'3')).toBe(0);
-  const input=baseInput({bulan:'3'});const preview=await calculate(page,input);expect(preview.status()).toBe(200);
+  const input=baseInput({bulan:'3',hmasuk:'20'});const preview=await calculate(page,input);expect(preview.status()).toBe(200);
   const token=(await preview.json()).confirmation_token;expect(token).toMatch(/^[a-f0-9]{48}$/);
-  for(const payload of [{...input},{...input,gapok:'200000',confirmation_token:token}]){
+  for(const payload of [input,{...input,hmasuk:'19',confirmation_token:token,warnings_accepted:'1'}]){
    const rejected=await page.request.post('/transaksi/form',{form:{...payload,_csrf:await csrf(page)},maxRedirects:0});
    expect(rejected.status()).toBe(422);
    expect(await rejected.text()).toContain('Lanjutkan Simpan');
@@ -106,13 +100,14 @@ test.describe.serial('Accounting validation, confirmation and feedback',()=>{
  });
 
  test('warning cancellation retains input and success follows a real commit; delete needs confirmation',async({page})=>{
-  await removeTestPayroll(page);await manualForm(page);
+  await removeTestPayroll(page);await masterForm(page);
+  await page.locator('#payroll-hmasuk').fill('20');
   let writes=0;page.on('request',request=>{if(new URL(request.url()).pathname==='/transaksi/form'&&request.method()==='POST')writes++;});
   await page.getByRole('button',{name:'Simpan penghasilan',exact:true}).click();
-  await expect(modal(page)).toBeVisible();await expect(modal(page)).toContainText('manual');
+  await expect(modal(page)).toBeVisible();await expect(modal(page)).toContainText('belum diklasifikasikan');
   expect(writes).toBe(0);expect(await transactionCount(page)).toBe(0);
   await modal(page).getByRole('button',{name:'Kembali Periksa',exact:true}).click();
-  await expect(modal(page)).toBeHidden();await expect(page.locator('#payroll-gapok')).toHaveValue('100.000');
+  await expect(modal(page)).toBeHidden();await expect(page.locator('#payroll-hmasuk')).toHaveValue('20');
   expect(writes).toBe(0);
   await page.getByRole('button',{name:'Simpan penghasilan',exact:true}).click();
   await expect(modal(page)).toBeVisible();
@@ -125,7 +120,7 @@ test.describe.serial('Accounting validation, confirmation and feedback',()=>{
  });
 
  test('mobile error modal and keyboard navigation preserve attendance values',async({page})=>{
-  await page.setViewportSize({width:390,height:844});await manualForm(page,'5');
+  await page.setViewportSize({width:390,height:844});await masterForm(page,'5');
   await page.locator('#payroll-hmasuk').fill('22');
   await page.getByRole('button',{name:'Simpan penghasilan',exact:true}).click();
   await expect(modal(page)).toBeVisible();
@@ -137,19 +132,19 @@ test.describe.serial('Accounting validation, confirmation and feedback',()=>{
   await page.keyboard.press('Tab');
   await expect(modal(page).locator(':focus')).toHaveCount(1);
   await page.keyboard.press('Escape');await expect(modal(page)).toBeHidden();
-  await expect(page.locator('#payroll-hmasuk')).toHaveValue('22');await expect(page.locator('#payroll-gapok')).toHaveValue('100.000');
+  await expect(page.locator('#payroll-hmasuk')).toHaveValue('22');
   expect(await transactionCount(page,'5')).toBe(0);
  });
 
  test('a failed calculation never submits payroll automatically or clears entered data',async({page})=>{
-  await manualForm(page,'6');let writes=0;
+  await masterForm(page,'6');let writes=0;
   page.on('request',request=>{if(new URL(request.url()).pathname==='/transaksi/form'&&request.method()==='POST')writes++;});
   await page.route('**/api/hitung',route=>route.fulfill({status:500,contentType:'application/json',body:JSON.stringify({error:'Layanan perhitungan sementara tidak tersedia.'})}));
-  await page.locator('#payroll-gapok').fill('200000');
+  await page.locator('#payroll-hmasuk').fill('20');
   await page.getByRole('button',{name:'Simpan penghasilan',exact:true}).click();
   await expect(modal(page)).toBeVisible();await expect(modal(page).locator('.feedback-message')).toContainText('tidak tersedia');
   await modal(page).getByRole('button',{name:'Perbaiki data',exact:true}).click();
-  await expect(modal(page)).toBeHidden();await expect(page.locator('#payroll-gapok')).toHaveValue('200.000');
+  await expect(modal(page)).toBeHidden();await expect(page.locator('#payroll-hmasuk')).toHaveValue('20');
   expect(writes).toBe(0);expect(await transactionCount(page,'6')).toBe(0);
  });
 
@@ -161,7 +156,7 @@ test.describe.serial('Accounting validation, confirmation and feedback',()=>{
   await page.getByRole('button',{name:'Simpan data',exact:true}).click();
   await expect(modal(page)).toBeVisible();await dismissFeedback(page);
   try{
-   const response=await calculate(page,{calculation_mode:'master'});expect(response.status()).toBe(200);
+   const response=await calculate(page);expect(response.status()).toBe(200);
    const result=await response.json();expect(result.values.plain).toBe('12000');expect(result.values.lain1).toBe('0');
    expect(result.values.tbersih).toBe((BigInt(result.values.tpenghasilan)-BigInt(result.values.tpotongan)).toString());
   }finally{
@@ -172,28 +167,34 @@ test.describe.serial('Accounting validation, confirmation and feedback',()=>{
   }
  });
 
- test('stored rate snapshots and explicit recalculation keep persisted amounts until save',async({page})=>{
+ test('corrected attendance previews current rates and changes the record only after confirmation',async({page})=>{
   await page.goto(`/transaksi?bulan=10&tahun=2026&bagian=${QA_DEPARTMENT}&q=${QA_NIP}`);
   await page.getByRole('link',{name:`Ubah transaksi ${QA_NIP}`,exact:true}).click();
   await page.getByText('Dasar perhitungan dan sumber tarif',{exact:true}).click();
-  await expect(page.locator('#rate-sources')).toContainText('Sumber tarif saat transaksi disimpan');
+  await expect(page.locator('#rate-sources')).toContainText('Tarif saat transaksi disimpan');
   await expect(page.locator('#rate-sources')).toContainText('Rp 20.000');
   let writes=0;page.on('request',request=>{if(new URL(request.url()).pathname==='/transaksi/form'&&request.method()==='POST')writes++;});
   for(const width of [1600,390]){
    await page.setViewportSize({width,height:844});
-   await page.getByRole('button',{name:'Muat komponen master',exact:true}).click();
-   await expect(modal(page)).toContainText('dihitung ulang');
-   await modal(page).getByRole('button',{name:'Kembali Periksa',exact:true}).click();
-   await expect(page.locator('#calculation-mode')).toHaveValue('manual');
-   await expect(page.locator('#payroll-gapok')).toHaveValue('1.000.000');
-   await page.getByRole('button',{name:'Muat komponen master',exact:true}).click();
-   await modal(page).getByRole('button',{name:'Hitung ulang',exact:true}).click();
+   await page.locator('#payroll-hmasuk').fill('20');
    await expect(page.locator('#payroll-gapok')).toHaveValue('2.000.000');
+   await page.getByRole('button',{name:'Simpan penghasilan',exact:true}).click();
+   await expect(modal(page)).toContainText('menghitung ulang transaksi');
+   await modal(page).getByRole('button',{name:'Kembali Periksa',exact:true}).click();
+   await expect(page.locator('#payroll-hmasuk')).toHaveValue('20');
    expect(writes).toBe(0);
    await page.reload();
    await expect(page.locator('#payroll-gapok')).toHaveValue('1.000.000');
-   await expect(page.locator('#calculation-mode')).toHaveValue('manual');
+   await expect(page.locator('#payroll-hmasuk')).toHaveValue('21');
   }
-  expect(writes).toBe(0);
+  await page.locator('#payroll-hmasuk').fill('20');
+  await page.getByRole('button',{name:'Simpan penghasilan',exact:true}).click();
+  await modal(page).getByRole('button',{name:'Lanjutkan Simpan',exact:true}).click();
+  await expect(modal(page).locator('.feedback-message')).toContainText('disimpan');
+  expect(writes).toBe(1);
+  await dismissFeedback(page);
+  await page.reload();
+  await expect(page.locator('#payroll-gapok')).toHaveValue('2.000.000');
+  await expect(page.locator('#payroll-hmasuk')).toHaveValue('20');
  });
 });

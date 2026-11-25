@@ -27,7 +27,7 @@ $submit = match ($mode) { 'setup' => 'Buat akun pengelola', 'forgot' => 'Kirim t
     <link rel="stylesheet" href="<?=e(url('public/assets/vendor/bootstrap.min.css'))?>">
     <link rel="stylesheet" href="<?=e(url('public/assets/app.css',['v'=>(string)filemtime(BASE_PATH.'/public/assets/app.css')]))?>">
 </head>
-<body class="auth-body">
+<body class="auth-body<?=$mode === 'login' ? ' auth-login' : ''?>">
 <main class="auth-shell">
     <section class="auth-story">
         <a href="<?=e(url($portal->loginPath()))?>" class="brand light"><span class="brand-mark"><?=icon('leaf')?></span><span>MUTIARA<span class="brand-sub">SISTEM PENGGAJIAN</span></span></a>
@@ -52,7 +52,7 @@ $submit = match ($mode) { 'setup' => 'Buat akun pengelola', 'forgot' => 'Kirim t
                 <div class="mb-4"><label class="form-label" for="email">Email pemulihan</label><input class="form-control" type="email" id="email" name="email" maxlength="254" required autocomplete="email" value="<?=e($_POST['email']??'')?>" <?=$mode==='forgot'?'autofocus':''?>></div>
             <?php endif;?>
             <?php if($setup || $mode==='login'):?>
-                <div class="mb-4"><label class="form-label" for="username"><?=e($usernameLabel)?></label><input class="form-control" id="username" name="username" required autocomplete="username" maxlength="50" autofocus value="<?=e(is_string($_POST['username']??null)?$_POST['username']:'')?>" placeholder="<?=e('Masukkan '.$usernameLabel)?>"><?php if($setup):?><div class="form-text">3–50 karakter: huruf, angka, titik, garis bawah, atau tanda hubung.</div><?php endif;?></div>
+                <div class="mb-4"><label class="form-label" for="username"><?=e($usernameLabel)?></label><input class="form-control" id="username" name="username" required autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="50" <?=$setup?'autofocus':''?> value="<?=e(is_string($_POST['username']??null)?$_POST['username']:'')?>" placeholder="<?=e('Masukkan '.$usernameLabel)?>"><?php if($setup):?><div class="form-text">3–50 karakter: huruf, angka, titik, garis bawah, atau tanda hubung.</div><?php endif;?></div>
             <?php endif;?>
             <?php if($mode!=='forgot'):?>
                 <?php if($mode==='reset'):?><input type="hidden" name="token" value="<?=e($token)?>"><?php endif;?>

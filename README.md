@@ -191,17 +191,19 @@ Halaman **Data & Migrasi** menyediakan inventaris tabel, status pemetaan, pencar
 
 - **Master:** kelola bagian dan karyawan. NIP berupa teks, termasuk nol di depan. Kode/NIP tidak diganti saat mengubah data. Penghapusan master yang masih digunakan ditolak.
 - **Tunjangan dan Potongan:** isi tarif harian di Data Karyawan. Di Master > Data Konsumsi, isi satu tarif per hari dan centang bagian penerima. Bagian yang tidak dipilih mendapat Rp0. Tarif konsumsi lama berlaku sampai pengaturan baru disimpan. Komponen lain tetap dikelola berdasarkan bagian atau NIP.
-- **Transaksi Penghasilan:** pilih periode, bagian, dan karyawan; masukkan hari efektif serta kehadiran. Mode **Hitung dari master saat ini** memakai tarif/master sekarang. Mode **Nilai komponen transaksi** mempertahankan komponen masukan; digunakan sebagai default saat membuka transaksi tersimpan.
-- **Muat komponen master** mengaktifkan perhitungan dari master. Jangan gunakan untuk transaksi historis kecuali memang hendak menghitung ulang dengan master saat ini.
+- **Transaksi Penghasilan:** pilih periode, bagian, dan karyawan, lalu masukkan hari efektif, kehadiran, dan jumlah kegiatan. Sistem menghitung nominal dari Master. Lengkapi tarif yang wajib di Master jika perhitungan belum bisa dilakukan.
+- **Koreksi transaksi:** saat dibuka, transaksi lama menampilkan nominal tersimpan. Jika kehadiran atau jumlah kegiatan dikoreksi, sistem menghitung ulang dari Master saat ini dan meminta konfirmasi sebelum menyimpan.
 - **Slip & Laporan:** tujuh jenis keluaran, cakupan semua/tertentu, rentang lintas tahun, seluruh komponen, subtotal bagian, serta cetak atau simpan PDF melalui dialog browser. Cetak seluruh komponen dipisah menjadi tabel penghasilan, potongan, kehadiran, dan ringkasan agar tidak terpotong pada kertas landscape.
 - **Data & Migrasi:** riwayat rekonsiliasi, status setiap tabel, pencarian karyawan, serta pembandingan master dan komponen historis dengan arsip hanya baca.
 - **Profil:** ubah nama atau kata sandi menggunakan kata sandi saat ini.
 
-Setiap simpan melewati evaluasi server; nilai total yang dikirim browser tidak dipercaya. Komponen yang berubah dihitung ulang, sedangkan penyimpanan tanpa perubahan mempertahankan nominal sebelumnya. Transaksi NIP/periode sama ditolak dan pengguna perlu membuka transaksi yang sudah ada. Perubahan tarif master tidak mengubah transaksi historis secara otomatis.
+Server menghitung ulang komponen dan total ketika transaksi baru disimpan atau kehadiran dikoreksi. Simpan tanpa perubahan kehadiran tidak menulis ulang transaksi. Satu NIP hanya dapat memiliki satu transaksi untuk setiap periode.
 
-Pada `accounting_v2`, nominal setiap komponen dibulatkan ke rupiah sebelum dijumlahkan: bruto = seluruh penghasilan, potongan = seluruh potongan, bersih = bruto − potongan. Master potongan lain-lain mengisi `plain`; `lain1` tetap penghasilan manual. Dashboard menghitung penerima berdasarkan NIP unik yang benar-benar memiliki transaksi pada periode/bagian terpilih. Rekap gaji pokok menjumlahkan gaji pokok + jabatan; tarif harian dan lembur hanya ditampilkan sebagai tarif, tanpa subtotal.
+Pada `accounting_v2`, nominal setiap komponen dibulatkan ke rupiah sebelum dijumlahkan. Gaji bersih adalah bruto dikurangi total potongan. Makan siang, Cash bon, Tabungan, Penghasilan lain-lain, dan Tunjangan lain bernilai Rp0 pada transaksi baru. Saat kehadiran dikoreksi, kelima komponen ini memakai nominal yang sudah tersimpan. Master Potongan Lain-lain mengisi komponen potongan dengan nama yang sama.
 
-Kesalahan masukan memblokir simpan. Peringatan, seperti kehadiran belum lengkap, perubahan manual, atau hitung ulang histori, perlu diperiksa dan dikonfirmasi melalui dialog sebelum disimpan. Perubahan nominal, sumber tarif, atau revisi transaksi setelah pratinjau memerlukan pemeriksaan hasil terbaru. Aturan absensi lama dan nominal BJBS/BPJS tetap ditampilkan sebagai dasar perhitungan, tanpa menambahkan asumsi kebijakan atau persentase baru.
+Dashboard menghitung penerima berdasarkan NIP unik yang benar-benar memiliki transaksi pada periode/bagian terpilih. Rekap gaji pokok menjumlahkan gaji pokok + jabatan. Tarif harian dan lembur ditampilkan sebagai tarif.
+
+Peringatan kehadiran belum lengkap atau hitung ulang transaksi lama perlu dikonfirmasi sebelum disimpan. Jika tarif Master atau transaksi berubah setelah pratinjau, admin perlu meninjau hasil terbaru.
 
 ## Pengujian
 

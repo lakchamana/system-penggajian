@@ -44,6 +44,36 @@ async function verifyLoginGates({start,extraServers,newPage,base,employeePasswor
  await expect(page.getByRole('heading',{name:'Masuk Karyawan.'})).toBeVisible();
  await expect(page.getByRole('link',{name:'Lupa kata sandi?'})).toHaveCount(0);
  await noOverflow(page);
+ for(const width of [320,360,390,1440]){
+  await page.setViewportSize({width,height:width<761?640:900});
+  for(const [route,heading,label] of [
+   ['/karyawan/login','Masuk Karyawan.','NIP'],
+   ['/admin/login','Masuk Admin Penggajian.','ID pengguna'],
+  ]){
+   await page.goto(base+route);
+   await expect(page.getByRole('heading',{name:heading,exact:true})).toBeVisible();
+   const identifier=page.getByLabel(label,{exact:true});
+   await expect(identifier).not.toBeFocused();
+   await expect(identifier).toHaveAttribute('autocomplete','username');
+   const submit=page.getByRole('button',{name:'Masuk ke ruang kerja',exact:true});
+   await expect(submit).toBeVisible();
+   if(width<761){
+    await expect(page.locator('.auth-story-content')).toBeHidden();
+    const bounds=await submit.boundingBox();
+    expect(bounds.height).toBeGreaterThanOrEqual(44);
+    expect(bounds.y+bounds.height).toBeLessThanOrEqual(640);
+   }
+   await page.getByRole('button',{name:'Tampilkan kata sandi',exact:true}).click();
+   await expect(page.locator('#password')).toHaveAttribute('type','text');
+   await page.getByRole('button',{name:'Sembunyikan kata sandi',exact:true}).click();
+   await expect(page.locator('#password')).toHaveAttribute('type','password');
+   await noOverflow(page);
+   if(route==='/karyawan/login'&&(width===320||width===1440)){
+    await page.screenshot({path:path.join(output,'login-'+width+'.png'),fullPage:true});
+   }
+  }
+ }
+ await page.setViewportSize({width:390,height:1000});
  await login(page,allowed,'qa_employee_admin',adminPassword,'karyawan');
  await expect(page.locator('#feedback-message')).toHaveText('ID pengguna atau kata sandi tidak sesuai.');
  await expect(page).toHaveURL(allowed+'/karyawan/login');

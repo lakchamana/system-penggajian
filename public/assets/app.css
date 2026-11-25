@@ -286,7 +286,8 @@
 
 /* Scoped presentation for transaction context and report filters. */
 .payroll-context-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:20px 18px;align-items:start}
-.payroll-context-grid .context-field{min-width:0}.context-month,.context-year{grid-column:span 2}.context-department,.context-mode{grid-column:span 4}.context-employee{grid-column:span 5}.context-name{grid-column:span 7}
+.payroll-context-grid .context-field{min-width:0}.context-month,.context-year{grid-column:span 3}.context-department{grid-column:span 6}.context-employee{grid-column:span 5}.context-name{grid-column:span 7}
+.payroll-field [data-payroll-result]{color:var(--ink);font-variant-numeric:tabular-nums}
 .payroll-context .form-label{display:block;margin-bottom:8px;min-height:21px}.payroll-context .form-control,.payroll-context .form-select,.payroll-context .select-dropdown-toggle{height:48px;min-height:48px;font-size:.875rem}
 .payroll-context .select-dropdown-editable>.select-dropdown-input-toggle{width:42px;min-height:0;height:auto}
 .payroll-context [data-selected-label]{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -325,3 +326,56 @@
 /* Report years use the browser's numeric input and one-year step controls. */
 .report-filters .report-year-number{appearance:auto;font-variant-numeric:tabular-nums}
 .report-filters .report-year-number::-webkit-inner-spin-button,.report-filters .report-year-number::-webkit-outer-spin-button,.payroll-context .report-year-number::-webkit-inner-spin-button,.payroll-context .report-year-number::-webkit-outer-spin-button{opacity:1}
+
+@media(max-width:760px){
+ .auth-login{align-items:start}
+ .auth-login .auth-shell{min-height:100svh;grid-template-rows:auto 1fr}
+ .auth-login .auth-story{min-height:0;padding:16px 22px}
+ .auth-login .auth-story:after,.auth-login .auth-story-content,.auth-login .auth-form-icon{display:none}
+ .auth-login .auth-story .brand-mark{width:36px;height:36px}
+ .auth-login .auth-form-panel{align-items:start;padding:28px 22px}
+ .auth-login .auth-form-inner{width:100%;min-width:0}
+ .auth-login .auth-form-inner h2{font-size:clamp(1.5rem,6vw,2rem);line-height:1.18}
+ .auth-login .auth-form .mb-4{margin-bottom:16px!important}
+ .auth-login .auth-form .form-control{min-height:48px;font-size:1rem}
+ .auth-login .password-input button{min-height:44px;min-width:56px}
+ .auth-login .auth-submit{min-height:48px}
+ .auth-login .auth-help,.auth-login .auth-copyright{margin-top:18px}
+}
+
+.consumption-panel{max-width:1080px}
+.consumption-fields{display:grid;gap:24px}
+.consumption-rate,.consumption-departments{min-width:0}
+.consumption-rate .input-group{max-width:17rem}
+.consumption-rate .form-text{max-width:28ch;margin:.75rem 0 0}
+.consumption-departments legend{float:none;width:auto;margin-bottom:8px}
+.consumption-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:12px}
+.consumption-tools>div{flex:1 1 14rem;min-width:0}
+.consumption-tools .form-control{min-height:44px}
+.consumption-tools [role=status]{white-space:nowrap}
+.consumption-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:6px 12px}
+.consumption-option{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.consumption-option[hidden]{display:none}
+.consumption-option:hover,.consumption-option:has(:checked){background:#eff6f1;border-color:var(--control-border)}
+.consumption-option:focus-within{outline:2px solid var(--green);outline-offset:2px}
+.consumption-option .form-check-input{flex:none;margin:0;border-color:#6a8878}
+.consumption-option .form-check-input:focus{box-shadow:none}
+.consumption-option .form-check-input:checked{background-color:var(--green);border-color:var(--green)}
+.consumption-option span{min-width:0;overflow-wrap:anywhere}
+.consumption-option strong,.consumption-option small{display:block}
+.consumption-option strong{font-size:.875rem;font-weight:650;line-height:1.3}
+.consumption-option small{color:var(--muted)}
+.consumption-actions{display:flex;justify-content:flex-end;padding:16px 24px;border-top:1px solid var(--line)}
+.consumption-actions .btn{min-height:44px}
+.consumption-legacy{max-width:1080px}
+.consumption-legacy summary{padding:16px 22px;min-height:48px;cursor:pointer}
+.consumption-legacy summary h2{display:inline;margin:0;font-size:1rem}
+@media(min-width:1050px){
+ .consumption-fields{grid-template-columns:minmax(11rem,.65fr) minmax(0,1.35fr);gap:28px}
+ .consumption-departments{border-left:1px solid var(--line);padding-left:24px}
+}
+@media(max-width:575px){
+ .consumption-actions{padding:14px 18px}
+ .consumption-actions .btn{width:100%}
+ .consumption-tools .form-control,.consumption-rate .form-control{font-size:1rem}
+}

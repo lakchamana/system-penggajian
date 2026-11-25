@@ -57,24 +57,27 @@ final class PayrollController extends Controller
         } catch (PayrollValidationException $exception) { $this->formFailure($exception, 422); return; }
         $values = $before ?: array_fill_keys(array_keys(PayrollFields::numeric()), '0');
         $values['bulan'] = $before['bulan'] ?? $period['bulan']; $values['tahun'] = $before['tahun'] ?? $period['tahun'];
-        $mode = $before ? 'manual' : 'master'; $error = null; $feedback = null; $confirmationToken = ''; $warningsAccepted = false;
+        $error = null; $feedback = null; $confirmationToken = ''; $snapshot = $before['calculation_snapshot'] ?? null;
+        if (is_string($snapshot)) $snapshot = json_decode($snapshot, true);
         if ($isPost) {
             $this->validatePayrollCsrf();
-            foreach (array_merge(array_keys(PayrollFields::numeric()), ['nip', 'bulan', 'tahun', 'employee_name', 'bagian']) as $field) {
+            $editable = array_keys(PayrollFields::ATTENDANCE);
+            if (!$id) $editable = [...$editable, 'nip', 'bulan', 'tahun', 'bagian'];
+            foreach ($editable as $field) {
                 if (array_key_exists($field, $_POST)) $values[$field] = is_scalar($_POST[$field]) || $_POST[$field] === null ? $_POST[$field] : '';
             }
-            $mode = is_string($_POST['calculation_mode'] ?? null) && in_array($_POST['calculation_mode'], ['manual', 'master'], true) ? $_POST['calculation_mode'] : 'manual';
             try {
                 $outcome = (new PayrollWorkflow())->save($_POST);
                 if ($outcome['saved'] !== false) {
                     $redirect = url('transaksi/form', ['id' => $outcome['saved']]);
-                    flash('success', 'Penghasilan berhasil disimpan.');
+                    if (!$outcome['calculation']['unchanged']) flash('success', 'Penghasilan berhasil disimpan.');
                     if ($this->ajax()) json_response(['saved' => true, 'redirect' => $redirect]);
                     redirect($redirect);
                 }
                 $calculation = $outcome['calculation'];
                 if ($this->ajax()) json_response(['saved' => false, ...$calculation, 'requires_confirmation' => true], 422);
                 $values = [...$values, ...$calculation['values']];
+                $snapshot = $calculation['snapshot'];
                 $confirmationToken = $calculation['confirmation_token'];
                 $feedback = ['severity' => 'warning', 'title' => 'Periksa sebelum menyimpan', 'message' => 'Periksa rincian berikut dan konfirmasikan hasil terbaru sebelum menyimpan.', 'issues' => $calculation['issues'], 'confirmation' => true];
                 http_response_code(422);
@@ -89,8 +92,8 @@ final class PayrollController extends Controller
         }
         $this->view('payroll-form', [
             'title' => $id ? 'Rincian Penghasilan' : 'Transaksi Baru', 'section' => 'Transaksi', 'values' => $values,
-            'id' => $id, 'error' => $error, 'feedback' => $feedback, 'confirmationToken' => $confirmationToken, 'warningsAccepted' => $warningsAccepted,
-            'mode' => $mode, 'departments' => $repo->departments(), 'employees' => $repo->employeeOptions(), 'employeeName' => $before['nama'] ?? ($values['employee_name'] ?? ''),
+            'id' => $id, 'error' => $error, 'feedback' => $feedback, 'confirmationToken' => $confirmationToken,
+            'snapshot' => $snapshot, 'departments' => $repo->departments(), 'employees' => $repo->employeeOptions(), 'employeeName' => $before['nama'] ?? '',
             'department' => $before['kd_bagian'] ?? ($values['bagian'] ?? $period['bagian']), 'before' => $before,
         ]);
     }

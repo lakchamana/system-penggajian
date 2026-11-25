@@ -22,7 +22,7 @@ $rejects = static function (callable $work, string $code) use ($check): void {
     catch (PayrollValidationException $exception) { $check(in_array($code, array_column($exception->issues, 'code'), true), $code); }
 };
 $count = static function () use ($db, $nip): int { $statement=$db->prepare('SELECT COUNT(*) FROM penghasilan WHERE nip=?');$statement->execute([$nip]);return (int)$statement->fetchColumn(); };
-$base = [...array_fill_keys(array_keys(PayrollFields::numeric()), '0'), 'id' => '0', 'nip' => $nip, 'bagian' => $department, 'bulan' => '02', 'tahun' => '2024', 'calculation_mode' => 'manual', 'hefektif' => '21', 'hmasuk' => '21', 'gapok' => '1000000'];
+$base = [...array_fill_keys(array_keys(PayrollFields::numeric()), '0'), 'id' => '0', 'nip' => $nip, 'bagian' => $department, 'bulan' => '02', 'tahun' => '2024', 'hefektif' => '21', 'hmasuk' => '20'];
 try {
     $db->beginTransaction();
     $db->prepare('INSERT INTO bagian(kd_bagian,nama_bagian) VALUES(?,?)')->execute([$department, 'Workflow synthetic fixture']);
@@ -32,12 +32,13 @@ try {
     $db->commit();
 
     foreach (['1x', '-1', ['1'], '9223372036854775808'] as $badId) $rejects(fn() => PayrollWorkflow::id($badId), 'invalid_transaction_id');
-    $pending = $workflow->save($base);
-    $check($pending['saved'] === false && $count() === 0, 'Unacknowledged manual save writes no record');
-    $check(in_array('manual_override', array_column($pending['calculation']['issues'], 'code'), true), 'Pending result explains the required review');
+    $tampered = [...$base, 'calculation_mode' => ['manual'], 'load_defaults' => '0', 'gapok' => '-1000', 'plain' => '999', 'lain1' => '999', 'cash_bon' => ['tampered'], 'tbersih' => '1'];
+    $pending = $workflow->save($tampered);
+    $check($pending['saved'] === false && $count() === 0, 'Unacknowledged attendance warning writes no record');
+    $check(in_array('attendance_unclassified', array_column($pending['calculation']['issues'], 'code'), true), 'Pending result explains the required review');
     $check(PayrollConfirmation::requiresAcknowledgement($pending['calculation']['confirmation_token']), 'Issued warning token carries acknowledgement requirement');
     $check($workflow->save([...$base, 'warnings_accepted' => '1'])['saved'] === false, 'A checkbox without a bound token is insufficient');
-    $confirmed = [...$base, 'confirmation_token' => $pending['calculation']['confirmation_token'], 'warnings_accepted' => '1'];
+    $confirmed = [...$tampered, 'confirmation_token' => $pending['calculation']['confirmation_token'], 'warnings_accepted' => '1'];
     $_SESSION['user']['id'] = 'invalid-user-for-rollback-test';
     try { $workflow->save($confirmed); throw new RuntimeException('Expected audit SQL failure'); }
     catch (PDOException $exception) {
@@ -45,27 +46,30 @@ try {
         $check(isset($_SESSION['payroll_confirmations'][$confirmed['confirmation_token']]), 'Failed SQL does not consume acknowledgement token');
     }
     unset($_SESSION['user']);
-    $saved = $workflow->save($confirmed); $manualId = $saved['saved'];
-    $check(is_int($manualId) && $manualId > 0 && $count() === 1, 'Confirmed manual transaction is committed');
+    $saved = $workflow->save($confirmed); $savedId = $saved['saved'];
+    $check(is_int($savedId) && $savedId > 0 && $count() === 1, 'Confirmed transaction is committed from Master');
     $check(!isset($_SESSION['payroll_confirmations'][$confirmed['confirmation_token']]), 'Successful commit consumes token');
-    $statement = $db->prepare('SELECT * FROM penghasilan WHERE id=?'); $statement->execute([$manualId]); $manual = $statement->fetch();
-    $check($manual['nip'] === $nip && $manual['calculation_version'] === 'accounting_v2', 'Leading-zero NIP and calculation version are persisted');
-    $check($manual['tbersih'] === '1000000', 'Server ignores client totals');
-    $statement = $db->prepare("SELECT after_data FROM audit_log WHERE entity='penghasilan' AND record_key=? ORDER BY id DESC LIMIT 1"); $statement->execute([(string)$manualId]); $audit = json_decode($statement->fetchColumn(), true, 512, JSON_THROW_ON_ERROR);
+    $statement = $db->prepare('SELECT * FROM penghasilan WHERE id=?'); $statement->execute([$savedId]); $stored = $statement->fetch();
+    $check($stored['nip'] === $nip && $stored['calculation_version'] === 'accounting_v2' && $stored['source'] === 'calculated', 'NIP and master provenance are persisted');
+    $check($stored['gapok'] === '1000000' && $stored['plain'] === '11111' && $stored['lain1'] === '0' && $stored['cash_bon'] === '0', 'Client-supplied amounts are discarded at save');
+    $check($stored['tbersih'] === $saved['calculation']['values']['tbersih'] && $stored['tbersih'] !== '1', 'Server ignores client totals');
+    $statement = $db->prepare("SELECT after_data FROM audit_log WHERE entity='penghasilan' AND record_key=? ORDER BY id DESC LIMIT 1"); $statement->execute([(string)$savedId]); $audit = json_decode($statement->fetchColumn(), true, 512, JSON_THROW_ON_ERROR);
     $check($audit['_calculation']['acknowledged'] === true, 'Audit records acknowledgement and calculation metadata');
-    $manualInput = [...$base, 'id' => (string)$manualId];
-    $manualPreview = $workflow->preview($manualInput);
-    $check($manualPreview['issues'] === [] && $manualPreview['calculation_version'] === 'accounting_v2', 'Existing unchanged version-2 transaction does not repeat manual warning');
-    $check($manualPreview['snapshot'] === json_decode($manual['calculation_snapshot'], true, 512, JSON_THROW_ON_ERROR), 'Existing version-2 preview preserves stored snapshot after MySQL JSON normalization');
-    $manualRepeat = $workflow->preview([...$manualInput, 'confirmation_token' => $manualPreview['confirmation_token']]);
-    $check($manualRepeat['issues'] === [], 'Re-reading normalized stored JSON does not invalidate the preview');
-    $manualNoop = $workflow->save([...$manualInput, 'confirmation_token' => $manualRepeat['confirmation_token']]);
-    $check($manualNoop['saved'] === $manualId, 'Unchanged version-2 record saves without a new acknowledgement');
-    $statement = $db->prepare('SELECT calculation_snapshot,source,employee_name,department_code,department_name FROM penghasilan WHERE id=?'); $statement->execute([$manualId]); $manualAfter = $statement->fetch();
-    foreach ($manualAfter as $field => $value) $check($value === $manual[$field], 'Unchanged version-2 metadata remains stable: '.$field);
+    $existing = [...$tampered, 'id' => (string)$savedId, 'infal' => ''];
+    $storedPreview = $workflow->preview($existing);
+    $check($storedPreview['unchanged'] && $storedPreview['issues'] === [], 'Unchanged attendance keeps the stored result');
+    $check($storedPreview['snapshot'] === json_decode($stored['calculation_snapshot'], true, 512, JSON_THROW_ON_ERROR), 'Preview preserves the stored snapshot after MySQL JSON normalization');
+    $repeatPreview = $workflow->preview([...$existing, 'confirmation_token' => $storedPreview['confirmation_token']]);
+    $check($repeatPreview['issues'] === [], 'Re-reading normalized stored JSON does not invalidate the preview');
+    $noOp = $workflow->save([...$existing, 'confirmation_token' => $repeatPreview['confirmation_token']]);
+    $check($noOp['saved'] === $savedId && $noOp['calculation']['unchanged'], 'Unchanged record requires no acknowledgement');
+    $statement = $db->prepare('SELECT * FROM penghasilan WHERE id=?'); $statement->execute([$savedId]);
+    $check($statement->fetch() === $stored, 'No-op leaves the entire saved record intact');
+    $statement = $db->prepare("SELECT COUNT(*) FROM audit_log WHERE entity='penghasilan' AND record_key=?"); $statement->execute([(string)$savedId]);
+    $check((int)$statement->fetchColumn() === 1, 'No-op does not create an update audit');
     $rejects(fn() => $workflow->save($base), 'duplicate_period');
     $check($count() === 1, 'Duplicate rejection leaves the existing transaction intact');
-    $rejects(fn() => $workflow->preview([...$base, 'id' => (string)$manualId, 'bulan' => '03']), 'immutable_transaction_identity');
+    $rejects(fn() => $workflow->preview([...$base, 'id' => (string)$savedId, 'bulan' => '03']), 'immutable_transaction_identity');
     $rejects(fn() => $workflow->preview([...$base, 'bulan' => '2x']), 'invalid_period');
     $rejects(fn() => $workflow->preview([...$base, 'bagian' => 'OTHER']), 'employee_department_mismatch');
     $rejects(fn() => $workflow->preview([...$base, 'bagian' => '']), 'employee_department_mismatch');
@@ -73,10 +77,13 @@ try {
     $withoutQuantities = $workflow->preview(array_diff_key($base, array_fill_keys($optionalQuantities, true)));
     foreach ($optionalQuantities as $field) $check($withoutQuantities['values'][$field] === '0', 'Missing optional quantity is zero: '.$field);
 
-    $masterInput = [...$base, 'bulan' => '03', 'calculation_mode' => 'master', 'hmasuk' => '18', 'hijin' => '2', 'halpha' => '1', 'infal' => '2', 'plain' => '999', 'lain1' => '4444'];
+    $db->prepare('DELETE FROM tunj_overtime WHERE kd_bagian=?')->execute([$department]);
+    $rejects(fn() => $workflow->save([...$base, 'bulan' => '03', 'overtime' => '1']), 'missing_required_rate');
+    $check($count() === 1, 'Missing Master rate blocks persistence');
+    $masterInput = [...$base, 'bulan' => '03', 'hmasuk' => '18', 'hijin' => '2', 'halpha' => '1', 'infal' => '2', 'plain' => '999', 'lain1' => '4444'];
     $preview = $workflow->preview($masterInput);
     $check($preview['issues'] === [] && !$preview['acknowledged'], 'Complete new master preview does not invent a warning');
-    $check($preview['values']['plain'] === '11111' && $preview['values']['lain1'] === '4444', 'Master mapping applies deduction once and retains manual income');
+    $check($preview['values']['plain'] === '11111' && $preview['values']['lain1'] === '0', 'Master mapping limits other deductions to the Master source');
     $db->prepare('UPDATE tunj_infal SET jumlah=14000 WHERE kd_bagian=?')->execute([$department]);
     $stale = $workflow->save([...$masterInput, 'confirmation_token' => $preview['confirmation_token'], 'warnings_accepted' => '1']);
     $check($stale['saved'] === false && $count() === 1, 'Changed source rates invalidate an acknowledged preview');
@@ -88,20 +95,20 @@ try {
     $masterSaved = $workflow->save([...$masterInput, 'confirmation_token' => $repeat['confirmation_token'], 'warnings_accepted' => '1']);
     $check(is_int($masterSaved['saved']) && $count() === 2, 'Fresh acknowledged calculation commits successfully');
     $check($masterSaved['calculation']['values']['uinfal'] === '28000', 'Saved calculation uses current rates');
-    $masterExisting = [...$masterInput, ...$masterSaved['calculation']['values'], 'id' => (string)$masterSaved['saved']];
+    $masterExisting = [...$masterInput, 'id' => (string)$masterSaved['saved'], 'infal' => '1'];
     $masterReload = $workflow->preview($masterExisting);
-    $check(in_array('historical_master_recalculation', array_column($masterReload['issues'], 'code'), true), 'Explicit version-2 master reload still requests review');
+    $check(in_array('historical_master_recalculation', array_column($masterReload['issues'], 'code'), true), 'Attendance correction requests review');
+    $check($workflow->save($masterExisting)['saved'] === false, 'Correction cannot save before review');
     $masterApplied = [...$masterExisting, ...$masterReload['values'], 'confirmation_token' => $masterReload['confirmation_token'], 'warnings_accepted' => '1'];
     $masterResaved = $workflow->save($masterApplied);
     $check($masterResaved['saved'] === $masterSaved['saved'], 'Applying preview values to inputs does not invalidate master acknowledgement');
-    $masterManualView = [...$masterApplied, 'calculation_mode' => 'manual', 'confirmation_token' => '', 'warnings_accepted' => '0'];
-    $masterPreserved = $workflow->preview($masterManualView);
-    $check($masterPreserved['issues'] === [] && $masterPreserved['snapshot']['mode'] === 'master', 'Manual no-op view preserves original master calculation provenance');
+    $masterPreserved = $workflow->preview($masterExisting);
+    $check($masterPreserved['unchanged'] && $masterPreserved['snapshot']['mode'] === 'master', 'Unchanged attendance preserves master provenance after correction');
 
     $legacyValues = array_intersect_key($base, array_fill_keys(PayrollFields::columns(), true));
-    $legacyValues = [...$legacyValues, 'bulan' => '04', 'tpenghasilan' => '1000000', 'tpotongan' => '0', 'tbersih' => '1000000', 'cash_bon' => null, 'source' => 'legacy', 'employee_name' => 'Workflow synthetic fixture', 'department_code' => $department, 'department_name' => 'Workflow synthetic fixture', 'calculation_version' => 'legacy_v1', 'calculation_snapshot' => null];
+    $legacyValues = [...$legacyValues, 'bulan' => '04', 'gapok' => '1000000', 'tpenghasilan' => '1000000', 'tpotongan' => '0', 'tbersih' => '1000000', 'cash_bon' => null, 'hijin' => null, 'makan' => '8000', 'tabungan' => '1200', 'lain_lain' => '2100', 'lain1' => '4444', 'source' => 'legacy', 'employee_name' => 'Workflow synthetic fixture', 'department_code' => $department, 'department_name' => 'Workflow synthetic fixture', 'calculation_version' => 'legacy_v1', 'calculation_snapshot' => null];
     $statement = $db->prepare('INSERT INTO penghasilan (`'.implode('`,`', array_keys($legacyValues)).'`) VALUES('.implode(',', array_fill(0, count($legacyValues), '?')).')'); $statement->execute(array_values($legacyValues)); $legacyId = (int)$db->lastInsertId();
-    $legacyInput = [...$base, ...$legacyValues, 'id' => (string)$legacyId, 'cash_bon' => ''];
+    $legacyInput = [...$base, ...$legacyValues, 'id' => (string)$legacyId, 'cash_bon' => '', 'hijin' => ''];
     $legacySaved = $workflow->save($legacyInput);
     $statement = $db->prepare('SELECT * FROM penghasilan WHERE id=?'); $statement->execute([$legacyId]); $legacyAfter = $statement->fetch();
     $check($legacySaved['saved'] === $legacyId && $legacyAfter['cash_bon'] === null, 'No-op legacy save preserves original NULL');
@@ -113,6 +120,13 @@ try {
     $check($revisionStale['saved'] === false && in_array('calculation_changed', array_column($revisionStale['calculation']['issues'], 'code'), true), 'Concurrent saved-row revision invalidates preview');
     $statement = $db->prepare('SELECT gapok FROM penghasilan WHERE id=?'); $statement->execute([$legacyId]);
     $check($statement->fetchColumn() === '1000001', 'Rejected stale save does not overwrite concurrent changes');
+    $correctedInput = [...$legacyInput, 'hmasuk' => '21', 'lain1' => '99999', 'cash_bon' => '99999'];
+    $correction = $workflow->preview($correctedInput);
+    $recalculated = $workflow->save([...$correctedInput, 'confirmation_token' => $correction['confirmation_token'], 'warnings_accepted' => '1']);
+    $check($recalculated['saved'] === $legacyId && $recalculated['calculation']['values']['gapok'] === '1000000', 'Legacy correction loads the current Master salary');
+    foreach (['makan', 'cash_bon', 'tabungan', 'lain_lain', 'lain1'] as $field) {
+        $check($recalculated['calculation']['values'][$field] === $legacyValues[$field], 'Unsourced component keeps stored amount: '.$field);
+    }
     echo "PASS: $checks workflow accounting checks; synthetic fixtures cleaned from reserved test database.\n";
 } finally {
     if ($db->inTransaction()) $db->rollBack();

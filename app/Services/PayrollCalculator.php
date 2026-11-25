@@ -10,6 +10,7 @@ use InvalidArgumentException;
 final class PayrollCalculator
 {
     public const VERSION = 'accounting_v2';
+    private const UNSOURCED_AMOUNTS = ['makan', 'cash_bon', 'tabungan', 'lain_lain', 'lain1'];
 
     /** SQL numeric(18,0) conversion rounds halves away from zero. */
     public static function round(string $value): string
@@ -66,35 +67,38 @@ final class PayrollCalculator
         return $this->evaluate($input, $loadDefaults)['values'];
     }
 
-    /** @return array{values:array,issues:array,calculation_version:string,snapshot:array} */
+    /** @return array{values:array,issues:array,calculation_version:string,snapshot:array,unchanged:bool} */
     public function evaluate(array $input, bool $loadDefaults = false, array $context = []): array
     {
         $before = is_array($context['before'] ?? null) ? $context['before'] : null;
-        $fields = array_merge(PayrollFields::INCOME, PayrollFields::DEDUCTIONS, PayrollFields::ATTENDANCE);
+        $amounts = PayrollFields::INCOME + PayrollFields::DEDUCTIONS;
+        $fields = $loadDefaults ? PayrollFields::ATTENDANCE : $amounts + PayrollFields::ATTENDANCE;
         $values = []; $issues = [];
         foreach ($fields as $field => $label) {
             $raw = array_key_exists($field, $input) ? $input[$field] : ($before[$field] ?? null);
-            $preserveNull = $before !== null && array_key_exists($field, $before) && $before[$field] === null;
+            $preserveNull = !$loadDefaults && $before !== null && array_key_exists($field, $before) && $before[$field] === null;
             try { $values[$field] = self::number($raw, $label, $preserveNull); }
             catch (PayrollValidationException $exception) { foreach ($exception->issues as $issue) $issues[] = [...$issue, 'field' => $field]; }
         }
         if ($issues) throw PayrollValidationException::fromIssues($issues);
         [$month, $year] = $this->period($input, $context, $before);
         // A no-op edit must not reinterpret, round, or normalize an old payroll row.
-        if ($before !== null && !$loadDefaults && $this->unchanged($values, $before, array_keys($fields))) {
-            foreach (PayrollFields::TOTALS as $field => $label) $values[$field] = $before[$field] ?? null;
+        if ($before !== null && $this->unchanged($values, $before, $loadDefaults)) {
+            foreach (PayrollFields::numeric() as $field => $label) $values[$field] = $before[$field] ?? null;
             $version = (string)($before['calculation_version'] ?? 'legacy_v1');
             $snapshot = $before['calculation_snapshot'] ?? null;
             if (is_string($snapshot)) $snapshot = json_decode($snapshot, true);
             if (!is_array($snapshot)) $snapshot = ['policy_version' => $version, 'mode' => 'historical_preserved', 'period' => ['month' => $month, 'year' => $year], 'quantities' => array_intersect_key($values, PayrollFields::ATTENDANCE)];
-            return ['values' => $values, 'issues' => [], 'calculation_version' => $version, 'snapshot' => $snapshot];
+            return ['values' => $values, 'issues' => [], 'calculation_version' => $version, 'snapshot' => $snapshot, 'unchanged' => true];
         }
         $this->validateAttendance($values, $month, $year);
-        foreach (array_merge(PayrollFields::INCOME, PayrollFields::DEDUCTIONS) as $field => $label) {
-            if ($values[$field] !== null) $this->validateAmount($values[$field], $field, $label);
-        }
         $sources = [];
-        if ($loadDefaults) $values = $this->loadMaster($input, $values, $sources);
+        if ($loadDefaults) {
+            foreach (self::UNSOURCED_AMOUNTS as $field) {
+                $values[$field] = $before === null ? '0' : ($before[$field] ?? null);
+            }
+            $values = $this->loadMaster($input, $values, $sources);
+        }
         $values = $this->totals($values);
         $attendance = PayrollRepository::moneySum([$values['hmasuk'] ?? '0', $values['hijin'] ?? '0', $values['halpha'] ?? '0']);
         if (bccomp($attendance, (string)$values['hefektif'], 0) < 0) {
@@ -102,14 +106,14 @@ final class PayrollCalculator
             $issues[] = self::issue('attendance_unclassified', 'hmasuk', "Masih ada $difference hari efektif yang belum diklasifikasikan. Selisih ini tidak otomatis dianggap alpha.", 'warning');
         }
         if (!$loadDefaults) $issues[] = self::issue('manual_override', 'calculation_mode', 'Komponen transaksi diisi atau diubah manual. Pastikan nominal dan hubungan dengan kehadiran sudah diperiksa.', 'warning');
-        elseif ($before !== null) $issues[] = self::issue('historical_master_recalculation', 'calculation_mode', 'Transaksi tersimpan dihitung ulang menggunakan master saat ini dan aturan baru, termasuk potongan lain-lain. Periksa perubahan sebelum menyimpan.', 'warning');
+        elseif ($before !== null) $issues[] = self::issue('historical_master_recalculation', 'hefektif', 'Koreksi kehadiran menghitung ulang transaksi ini dengan tarif Master saat ini. Periksa hasil sebelum menyimpan.', 'warning');
         $snapshot = [
             'policy_version' => self::VERSION, 'mode' => $loadDefaults ? 'master' : 'manual',
             'period' => ['month' => $month, 'year' => $year],
             'policy' => ['rounding' => 'component_half_away_from_zero', 'daily_rate_source' => 'karyawan.t_harian', 'overtime_rate_source' => 'karyawan.t_lembur', 'absence_weights' => ['hijin' => '1', 'halpha' => '0.5'], 'p_lain_target' => 'plain'],
             'quantities' => array_intersect_key($values, PayrollFields::ATTENDANCE), 'sources' => $sources,
         ];
-        return ['values' => $values, 'issues' => $issues, 'calculation_version' => self::VERSION, 'snapshot' => $snapshot];
+        return ['values' => $values, 'issues' => $issues, 'calculation_version' => self::VERSION, 'snapshot' => $snapshot, 'unchanged' => false];
     }
 
     private function loadMaster(array $input, array $values, array &$sources): array
@@ -185,12 +189,12 @@ final class PayrollCalculator
         return [$parts['bulan'], $parts['tahun']];
     }
 
-    private function unchanged(array $values, array $before, array $fields): bool
+    private function unchanged(array $values, array $before, bool $blankAsZero): bool
     {
-        foreach ($fields as $field) {
+        foreach ($values as $field => $value) {
             $original = $before[$field] ?? null;
-            if ($original === null || $values[$field] === null) { if ($original !== $values[$field]) return false; }
-            elseif ((string)$original !== $values[$field]) return false;
+            if ($original === null && $blankAsZero) $original = '0';
+            if (($original === null ? null : (string)$original) !== $value) return false;
         }
         return true;
     }
