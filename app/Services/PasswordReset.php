@@ -40,7 +40,7 @@ final class PasswordReset {
             $token = bin2hex(random_bytes(32));
             $this->db->prepare('INSERT INTO password_reset_tokens (user_id,token_hash,expires_at) VALUES (?,?,DATE_ADD(NOW(),INTERVAL 30 MINUTE))
                 ON DUPLICATE KEY UPDATE token_hash=VALUES(token_hash),expires_at=VALUES(expires_at),created_at=NOW()')->execute([$id, hash('sha256', $token)]);
-            $this->mailer->sendReset($user['email'], $user['name'], $base . '/reset-password?token=' . $token);
+            $this->mailer->sendReset($user['email'], $user['name'], $base . '/admin/reset-password?token=' . $token);
             $this->db->commit();
         } catch (Throwable $e) {
             if ($this->db->inTransaction()) $this->db->rollBack();

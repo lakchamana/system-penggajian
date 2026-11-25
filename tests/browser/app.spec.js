@@ -5,9 +5,9 @@ test.describe.serial('Penggajian with restored source fixtures',()=>{
  const errors=[];
  test('first account, authentication and exact dashboard totals',async({page})=>{
   page.on('pageerror',error=>errors.push(error.message));
-  await page.goto('/setup');await expect(page.getByRole('heading',{name:'Mulai bersama Mutiara.'})).toBeVisible();
+  await page.goto('/admin/setup');await expect(page.getByRole('heading',{name:'Mulai bersama Mutiara.'})).toBeVisible();
   await page.getByLabel('Nama lengkap',{exact:true}).fill('Petugas Pengujian');await page.getByLabel('Email pemulihan',{exact:true}).fill('qa-penggajian@example.com');await page.getByLabel('ID pengguna',{exact:true}).fill('qa_penggajian');await page.getByLabel('Kata sandi',{exact:true}).fill('Qa!Payroll-2026-Local');await page.getByLabel('Konfirmasi kata sandi',{exact:true}).fill('Qa!Payroll-2026-Local');await page.getByRole('button',{name:'Buat akun pengelola'}).click();
-  await expect(page).toHaveURL(/\/login$/);await closeFeedback(page);await page.getByLabel('ID pengguna / Nomor induk',{exact:true}).fill('qa_penggajian');await page.getByLabel('Kata sandi',{exact:true}).fill('Qa!Payroll-2026-Local');await page.getByRole('button',{name:'Masuk ke ruang kerja'}).click();
+  await expect(page).toHaveURL(/\/admin\/login$/);await closeFeedback(page);await page.getByLabel('ID pengguna',{exact:true}).fill('qa_penggajian');await page.getByLabel('Kata sandi',{exact:true}).fill('Qa!Payroll-2026-Local');await page.getByRole('button',{name:'Masuk ke ruang kerja'}).click();
   await expect(page.getByRole('heading',{name:'Dashboard Penggajian.'})).toBeVisible();await expect(page.getByText('Periode September 2025',{exact:true})).toBeVisible();
   await expect(page.locator('.stat-card').first().locator('.stat-value')).toHaveText('24');await expect(page.locator('#annual-chart')).toBeVisible();await expect(page.locator('#department-chart')).toBeVisible();
   await page.screenshot({path:'storage/qa/dashboard-desktop.png',fullPage:true});
@@ -15,7 +15,7 @@ test.describe.serial('Penggajian with restored source fixtures',()=>{
  });
  test.beforeEach(async({context})=>{if(state)await context.addCookies(state.cookies);});
  test('dashboard dropdowns open and preserve the selected year and department',async({page})=>{
-  await page.goto('/?bulan=9&tahun=2025');
+  await page.goto('/admin?bulan=9&tahun=2025');
   const monthToggle=page.getByRole('button',{name:'Pilih bulan',exact:true});
   await monthToggle.click();await expect(monthToggle).toHaveAttribute('aria-expanded','true');
   await expect(page.locator('.period-month-menu .dropdown-item')).toHaveCount(12);
@@ -41,14 +41,14 @@ test.describe.serial('Penggajian with restored source fixtures',()=>{
   const width=async value=>{await expect(handle).toHaveAttribute('aria-valuenow',String(value));await expect(sidebar).toHaveCSS('width',value+'px');expect(await page.locator('.app-main').evaluate(element=>element.getBoundingClientRect().left)).toBe(value);};
   const noOverflow=async()=>expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   const drag=async target=>{const bounds=await handle.boundingBox(),current=await sidebar.evaluate(element=>element.getBoundingClientRect().width),from=bounds.x+bounds.width/2;await page.mouse.move(from,120);await page.mouse.down();await page.mouse.move(from+target-current,120,{steps:6});await page.mouse.up();};
-  await page.goto('/');await expect(handle).toBeVisible();await width(260);
+  await page.goto('/admin');await expect(handle).toBeVisible();await width(260);
   expect((await handle.boundingBox()).x).toBeGreaterThanOrEqual(await sidebar.evaluate(element=>element.getBoundingClientRect().right));
   await drag(320);await width(320);await expect(page.locator('body')).not.toHaveClass(/sidebar-resizing/);
   await page.reload();await width(320);
   await page.goto('/transaksi/form');await width(320);
   await drag(1000);await width(400);
   await page.screenshot({path:'storage/qa/sidebar-wide.png'});
-  for(const route of ['/','/transaksi/form','/laporan?type=slip_karyawan','/master/karyawan']){await page.goto(route);await width(400);await noOverflow();}
+  for(const route of ['/admin','/transaksi/form','/laporan?type=slip_karyawan','/master/karyawan']){await page.goto(route);await width(400);await noOverflow();}
   await drag(50);await width(260);await noOverflow();expect(await sidebar.evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
   await page.screenshot({path:'storage/qa/sidebar-narrow.png'});
   await drag(50);await width(260);await handle.focus();await page.keyboard.press('ArrowLeft');await width(260);await expect(handle).toHaveAttribute('aria-valuemin','260');
@@ -216,9 +216,9 @@ test.describe.serial('Penggajian with restored source fixtures',()=>{
   await page.goto('/laporan?type=rekap_bagian&bulan=9&tahun=2025&rincian=1&view=1');expect(await page.locator('.detailed-screen .report-table thead tr:last-child th').count()).toBe(35);await page.emulateMedia({media:'print'});await expect(page.locator('.sidebar')).toBeHidden();await page.pdf({path:'storage/qa/rekap-rinci.pdf',format:'A4',landscape:true,printBackground:true});
  });
  test('mobile layout, employee dropdown, empty state, CSRF and file protection',async({page})=>{
-  await page.setViewportSize({width:390,height:844});await page.goto('/');await page.getByRole('button',{name:'Buka navigasi'}).click();await expect(page.locator('body')).toHaveClass(/sidebar-open/);await page.keyboard.press('Escape');await expect(page.locator('body')).not.toHaveClass(/sidebar-open/);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();await page.getByRole('button',{name:'Pilih bulan',exact:true}).click();await page.locator('.period-month-menu').getByRole('button',{name:'September',exact:true}).click();await page.locator('#period-year').fill('2025');await page.getByRole('button',{name:'Terapkan periode',exact:true}).click();await expect(page.getByText('Periode September 2025',{exact:true})).toBeVisible();await page.screenshot({path:'storage/qa/dashboard-mobile.png',fullPage:true});
+  await page.setViewportSize({width:390,height:844});await page.goto('/admin');await page.getByRole('button',{name:'Buka navigasi'}).click();await expect(page.locator('body')).toHaveClass(/sidebar-open/);await page.keyboard.press('Escape');await expect(page.locator('body')).not.toHaveClass(/sidebar-open/);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();await page.getByRole('button',{name:'Pilih bulan',exact:true}).click();await page.locator('.period-month-menu').getByRole('button',{name:'September',exact:true}).click();await page.locator('#period-year').fill('2025');await page.getByRole('button',{name:'Terapkan periode',exact:true}).click();await expect(page.getByText('Periode September 2025',{exact:true})).toBeVisible();await page.screenshot({path:'storage/qa/dashboard-mobile.png',fullPage:true});
   await page.goto('/transaksi/form');await page.getByLabel('NIP karyawan',{exact:true}).fill('000000000000001');await expect(page.locator('#employee-nip-options .dropdown-item:visible')).toHaveCount(1);await page.locator('#employee-nip-options [data-select-value="000000000000001"]').click();await expect(page.getByLabel('NIP karyawan',{exact:true})).toHaveValue('000000000000001');await expect(page.locator('#employee-name')).toHaveValue('Karyawan <Uji>');
-  await page.goto('/?bulan=1&tahun=2099');await expect(page.getByText('Belum ada transaksi pada periode ini',{exact:true})).toBeVisible();
+  await page.goto('/admin?bulan=1&tahun=2099');await expect(page.getByText('Belum ada transaksi pada periode ini',{exact:true})).toBeVisible();
   const csrf=await page.request.post('/api/hitung',{form:{hefektif:'21'}});expect(csrf.status()).toBe(419);
   for(const path of ['/storage/legacy/export.json','/.env.example','/app/bootstrap.php','/scripts/install.php','/package.json']){const response=await page.request.get(path);expect(response.status()).toBe(403);}
  });

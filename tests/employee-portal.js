@@ -12,7 +12,7 @@ async function freePort(){const server=net.createServer();await new Promise(r=>s
 async function ready(base){for(let i=0;i<80;i++){try{if((await fetch(base+'/login')).ok)return;}catch{}await new Promise(r=>setTimeout(r,100));}throw new Error('Server uji belum siap.');}
 async function closeFeedback(page){await page.waitForLoadState('load');const modal=page.locator('#feedback-modal'),events=page.locator('#feedback-events');const count=await events.count()?JSON.parse(await events.textContent()).length:0;for(let i=0;i<count;i++){await expect(modal).toBeVisible();await page.locator('#feedback-accept').click();}if(!count&&await modal.isVisible())await page.locator('#feedback-accept').click();await expect(modal).toBeHidden();await expect(page.locator('.modal-backdrop')).toHaveCount(0);}
 async function later(page){await expect(page.locator('#feedback-title')).toHaveText('Ubah Password Awal');await page.getByRole('button',{name:'Nanti',exact:true}).click();await expect(page.locator('#feedback-modal')).toBeHidden();await expect(page.locator('.modal-backdrop')).toHaveCount(0);}
-async function login(page,base,username,password){await page.goto(base+'/login');await closeFeedback(page);await page.getByLabel('ID pengguna / Nomor induk',{exact:true}).fill(username);await page.getByLabel('Kata sandi',{exact:true}).fill(password);await page.getByRole('button',{name:'Masuk ke ruang kerja'}).click();}
+async function login(page,base,username,password,portal='karyawan'){await page.goto(base+'/'+portal+'/login');await closeFeedback(page);await page.getByLabel(portal==='admin'?'ID pengguna':'NIP',{exact:true}).fill(username);await page.getByLabel('Kata sandi',{exact:true}).fill(password);await page.getByRole('button',{name:'Masuk ke ruang kerja'}).click();}
 async function changePassword(page,current,password){await closeFeedback(page);await page.getByLabel('Kata sandi saat ini',{exact:true}).fill(current);await page.getByLabel('Kata sandi baru',{exact:true}).fill(password);await page.getByLabel('Konfirmasi kata sandi baru',{exact:true}).fill(password);await page.getByRole('button',{name:'Simpan Password Baru'}).click();}
 async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);}
 async function csrf(page){return page.locator('meta[name=csrf-token]').getAttribute('content');}
@@ -27,13 +27,72 @@ async function choose(page,id,value){
  await navigation;await expect(page.locator('#'+id)).toHaveValue(String(value));
  expect(await page.evaluate(()=>window.employeePrintCalls)).toBe(0);
 }
+async function verifyLoginGates({start,extraServers,newPage,base,employeePassword}){
+ const protectedServer=async allowed=>{
+  const port=await freePort();
+  const address=`http://127.0.0.1:${port}/${path.basename(root)}`;
+  extraServers.push(start(port,path.dirname(root),{ADMIN_ALLOWED_IPS:allowed}));
+  await ready(address);
+  return address;
+ };
+ const allowed=await protectedServer('192.0.2.10, 127.0.0.1');
+ const rejected=await protectedServer('192.0.2.10');
+ const malformed=await protectedServer('127.0.0.1, bukan-ip');
+ const page=await newPage(390);
+ await page.goto(base);
+ await expect(page).toHaveURL(base+'/karyawan/login');
+ await expect(page.getByRole('heading',{name:'Masuk Karyawan.'})).toBeVisible();
+ await expect(page.getByRole('link',{name:'Lupa kata sandi?'})).toHaveCount(0);
+ await noOverflow(page);
+ await login(page,allowed,'qa_employee_admin',adminPassword,'karyawan');
+ await expect(page.locator('#feedback-message')).toHaveText('ID pengguna atau kata sandi tidak sesuai.');
+ await expect(page).toHaveURL(allowed+'/karyawan/login');
+ await login(page,allowed,'DUMMY003',employeePassword,'admin');
+ await expect(page.locator('#feedback-message')).toHaveText('ID pengguna atau kata sandi tidak sesuai.');
+ await expect(page).toHaveURL(allowed+'/admin/login');
+ await noOverflow(page);
+ await login(page,allowed,'qa_employee_admin',adminPassword,'admin');
+ await expect(page).toHaveURL(allowed+'/admin');
+ const token=await csrf(page);
+ const deniedRoutes=['/admin/login','/admin','/admin/setup','/admin/forgot-password','/admin/reset-password',
+  '/setup','/forgot-password','/reset-password','/master/karyawan','/master/tunj_konsumsi',
+  '/laporan','/transaksi','/akun-karyawan','/migrasi','/arsip','/profil','/api/bagian','/api/karyawan'];
+ for (const route of deniedRoutes) {
+  expect((await page.request.get(rejected+route,{maxRedirects:0})).status(),route).toBe(403);
+ }
+ for (const route of ['/admin/login','/admin/setup','/admin/forgot-password','/admin/reset-password','/reset-password',
+  '/admin/logout','/akun-karyawan/password','/master/tunj_konsumsi','/transaksi/form','/api/hitung']) {
+  const response=await page.request.post(rejected+route,{
+   form:{_csrf:token},headers:{'X-Requested-With':'XMLHttpRequest'},maxRedirects:0,
+  });
+  expect(response.status(),route).toBe(403);
+ }
+ expect((await page.request.get(malformed+'/admin/login',{maxRedirects:0})).status()).toBe(403);
+ await login(page,rejected,'DUMMY003',employeePassword);
+ await expect(page).toHaveURL(rejected+'/karyawan/slip');
+ const pdf=await page.request.get(rejected+'/karyawan/slip/pdf?bulan=10&tahun=2026');
+ expect(pdf.status()).toBe(200);
+ expect(pdf.headers()['content-type']).toBe('application/pdf');
+ await page.goto(allowed+'/admin');
+ await expect(page).toHaveURL(allowed+'/admin');
+ await page.getByRole('button',{name:'Buka navigasi',exact:true}).click();
+ await page.getByRole('button',{name:'Keluar akun',exact:true}).click();
+ await expect(page).toHaveURL(allowed+'/admin/login');
+ await page.goto(rejected+'/karyawan/slip');
+ await expect(page).toHaveURL(rejected+'/karyawan/slip');
+ await page.getByRole('button',{name:'Buka navigasi',exact:true}).click();
+ await page.getByRole('button',{name:'Keluar akun',exact:true}).click();
+ await expect(page).toHaveURL(rejected+'/karyawan/login');
+ expect((await page.request.post(base+'/login',{maxRedirects:0})).status()).toBe(405);
+ console.log('PASS: dua login dan sesi terpisah; daftar IP benar, salah, dan tidak valid; rute lama dan sesi admin yang aktif tetap dibatasi.');
+}
 (async()=>{
  let server,rootServer,browser,created=false;
  const errors=[],extraServers=[];
  try{
   const state=JSON.parse(fixture('create'));created=true;console.log(fixture('unit'));
   const port=await freePort(),origin=`http://127.0.0.1:${port}`,base=origin+'/'+path.basename(root);
-  const testEnv={...process.env,DB_DATABASE:database,EMPLOYEE_PASSWORD_KEY:createHash('sha256').update('employee-portal-synthetic-test-key').digest('base64'),EMPLOYEE_INITIAL_PASSWORD:initial};
+  const testEnv={...process.env,DB_DATABASE:database,ADMIN_ALLOWED_IPS:'',EMPLOYEE_PASSWORD_KEY:createHash('sha256').update('employee-portal-synthetic-test-key').digest('base64'),EMPLOYEE_INITIAL_PASSWORD:initial};
   const start=(port,documentRoot,overrides={})=>spawn(php,['-d','variables_order=EGPCS','-S',`127.0.0.1:${port}`,'-t',documentRoot,path.join(root,'scripts/router.php')],{cwd:root,env:{...testEnv,...overrides},stdio:'ignore',windowsHide:true});
   server=start(port,path.dirname(root));await ready(base);
   browser=await chromium.launch({channel:'chrome',headless:true});fs.mkdirSync(output,{recursive:true});
@@ -66,10 +125,10 @@ async function choose(page,id,value){
   const page=pages[0],first=state.slips.find(s=>s.nip==='DUMMY001'),other=state.slips.find(s=>s.nip==='DUMMY002');
   const old=await newPage();await login(old,base,'DUMMY001',personal[0]);await expect(old).toHaveURL(base+'/karyawan/slip');await old.waitForLoadState('load');await expect(old.locator('#feedback-modal')).toBeHidden();
   await page.goto(base+'/karyawan/ubah-password');await changePassword(page,personal[0],'Secret88');await expect(page).toHaveURL(base+'/karyawan/slip');await closeFeedback(page);
-  await old.goto(base+'/karyawan/slip');await expect(old).toHaveURL(base+'/login');await login(old,base,'DUMMY001','Secret88');await expect(old).toHaveURL(base+'/karyawan/slip');await old.waitForLoadState('load');await expect(old.locator('#feedback-modal')).toBeHidden();fixture('seed');
+  await old.goto(base+'/karyawan/slip');await expect(old).toHaveURL(base+'/karyawan/login');await login(old,base,'DUMMY001','Secret88');await expect(old).toHaveURL(base+'/karyawan/slip');await old.waitForLoadState('load');await expect(old.locator('#feedback-modal')).toBeHidden();fixture('seed');
   const token=await csrf(page);
-  for(const route of ['/laporan?view=1','/master/karyawan','/migrasi','/arsip','/profil','/transaksi','/akun-karyawan','/api/karyawan','/api/bagian'])expect((await page.request.get(base+route)).status(),route).toBe(403);
-  for(const route of ['/api/hitung','/transaksi','/akun-karyawan/password'])expect((await page.request.post(base+route,{form:{_csrf:token}})).status(),route).toBe(403);
+  for(const route of ['/laporan?view=1','/master/karyawan','/migrasi','/arsip','/profil','/transaksi','/akun-karyawan','/api/karyawan','/api/bagian'])expect((await page.request.get(base+route,{headers:{'X-Requested-With':'XMLHttpRequest'}})).status(),route).toBe(401);
+  for(const route of ['/api/hitung','/transaksi','/akun-karyawan/password'])expect((await page.request.post(base+route,{headers:{'X-Requested-With':'XMLHttpRequest'},form:{_csrf:token}})).status(),route).toBe(401);
   expect((await page.request.get(base+'/karyawan/slip/detail?id='+other.id)).status()).toBe(404);
   await page.goto(base+'/karyawan/slip/detail?id='+first.id);await expect(page).toHaveURL(base+'/karyawan/slip?bulan=10&tahun=2026');expect(await page.evaluate(()=>window.employeePrintCalls)).toBe(0);await expect(page.locator('[data-slip-field=tbersih]')).toHaveText('3.000.000');
   await page.goto(base+'/karyawan/slip?bulan=1&tahun=2026&view=1');await expect(page.getByText('Slip gaji Januari 2026 belum tersedia.',{exact:true})).toBeVisible();await expect(page.locator('[data-print]')).toBeDisabled();await expect(page.getByRole('button',{name:'Unduh PDF',exact:true})).toBeDisabled();expect(await page.evaluate(()=>window.employeePrintCalls)).toBe(0);
@@ -99,7 +158,7 @@ async function choose(page,id,value){
    await page.goto(base+'/karyawan/ubah-password');await noOverflow(page);await page.screenshot({path:path.join(output,`password-${width}.png`),fullPage:true});
   }
   console.log('PASS: own-period selection; legacy links; invalid/empty periods do not print; ownership and old-session isolation; long-value portrait fixtures; 1440/390/360 layouts.');
-  const admin=await newPage();await login(admin,base,'qa_employee_admin',adminPassword);await expect(admin).toHaveURL(base+'/');await admin.goto(base+'/akun-karyawan');
+  const admin=await newPage();await login(admin,base,'qa_employee_admin',adminPassword,'admin');await expect(admin).toHaveURL(base+'/admin');await admin.goto(base+'/akun-karyawan');
   await expect(admin.getByRole('heading',{name:'Buat akun karyawan'})).toHaveCount(0);await expect(admin.locator('#account-employee,#reveal-admin-password,#reveal-password-form')).toHaveCount(0);
   const actor=state.accounts.find(a=>a.username==='DUMMY001'),row=admin.locator(`[data-account-id="${actor.id}"]`),modal=admin.locator('#employee-password-modal');
   const closePassword=async()=>{await modal.locator('.modal-footer').getByRole('button',{name:'Tutup',exact:true}).click();await expect(modal).toBeHidden();await expect(admin.locator('.modal-backdrop')).toHaveCount(0);await expect(admin.locator('#reveal-password-value')).toBeEmpty();};
@@ -114,13 +173,14 @@ async function choose(page,id,value){
   await require('./employee-onboarding')({admin,base,newPage,fixture,output,start,extraServers,freePort,ready,login,later,changePassword,closeFeedback,noOverflow,csrf});
   const createdAccount=await admin.request.post(base+'/akun-karyawan',{headers:{'X-Requested-With':'XMLHttpRequest'},form:{_csrf:adminToken,action:'create',employee_id:state.new_employee_id}});expect(createdAccount.ok()).toBe(true);
   const leading=await newPage();await login(leading,base,'00042',initial);await expect(leading).toHaveURL(base+'/karyawan/slip');await later(leading);await expect(leading.locator('.employee-slip-placeholder')).toContainText('belum tersedia.');await expect(leading.locator('[data-print]')).toBeDisabled();
-  const leadToken=await csrf(leading);await leading.request.post(base+'/logout',{headers:{'X-Requested-With':'XMLHttpRequest'},form:{_csrf:leadToken}});await login(leading,base,'00042',initial);await expect(leading.locator('#feedback-title')).toHaveText('Ubah Password Awal');await leading.getByRole('button',{name:'Ubah Sekarang',exact:true}).click();await expect(leading).toHaveURL(base+'/karyawan/ubah-password');await changePassword(leading,initial,'Nol00042');await expect(leading).toHaveURL(base+'/karyawan/slip');await closeFeedback(leading);await expect(leading.locator('#feedback-modal')).toBeHidden();
+  const leadToken=await csrf(leading);await leading.request.post(base+'/karyawan/logout',{headers:{'X-Requested-With':'XMLHttpRequest'},form:{_csrf:leadToken}});await login(leading,base,'00042',initial);await expect(leading.locator('#feedback-title')).toHaveText('Ubah Password Awal');await leading.getByRole('button',{name:'Ubah Sekarang',exact:true}).click();await expect(leading).toHaveURL(base+'/karyawan/ubah-password');await changePassword(leading,initial,'Nol00042');await expect(leading).toHaveURL(base+'/karyawan/slip');await closeFeedback(leading);await expect(leading.locator('#feedback-modal')).toBeHidden();
   const setActive=value=>admin.request.post(base+'/akun-karyawan',{headers:{'X-Requested-With':'XMLHttpRequest'},form:{_csrf:adminToken,action:'set_active',id:actor.id,is_active:value}});
-  expect((await setActive('0')).ok()).toBe(true);await page.goto(base+'/karyawan/slip');await expect(page).toHaveURL(base+'/login');expect((await setActive('1')).ok()).toBe(true);await login(page,base,'DUMMY001','Secret88');await expect(page).toHaveURL(base+'/karyawan/slip');
+  expect((await setActive('0')).ok()).toBe(true);await page.goto(base+'/karyawan/slip');await expect(page).toHaveURL(base+'/karyawan/login');expect((await setActive('1')).ok()).toBe(true);await login(page,base,'DUMMY001','Secret88');await expect(page).toHaveURL(base+'/karyawan/slip');
   await admin.goto(base+'/akun-karyawan');await closeFeedback(admin);await admin.getByLabel('Cari nama atau nomor induk').fill('00042');await admin.getByRole('button',{name:'Cari akun',exact:true}).click();await expect(admin.locator('.employee-account-row')).toHaveCount(1);await expect(admin.locator('.employee-account-row')).toContainText('00042');
   fixture('invalidate_admin');expect((await postReveal()).status()).toBe(401);
   const unauth=await newPage();expect((await unauth.request.get(base+'/karyawan/slip/pdf?bulan=10&tahun=2026',{headers:{'X-Requested-With':'XMLHttpRequest'}})).status()).toBe(401);expect((await unauth.request.post(base+'/akun-karyawan/password',{headers:{'X-Requested-With':'XMLHttpRequest'},form:{_csrf:adminToken,id:actor.id}})).status()).toBe(401);
   const rootPort=await freePort(),rootOrigin=`http://127.0.0.1:${rootPort}`;rootServer=start(rootPort,root);await ready(rootOrigin);const rootPage=await newPage();await login(rootPage,rootOrigin,'DUMMY003',personal[2]);await expect(rootPage).toHaveURL(rootOrigin+'/karyawan/slip');await rootPage.goto(rootOrigin+'/karyawan/slip?bulan=10&tahun=2026&view=1');expect(await rootPage.evaluate(()=>window.employeePrintCalls)).toBe(0);await expect(rootPage.locator('.employee-print-document')).toBeVisible();await rootPage.getByRole('button',{name:'Cetak',exact:true}).click();expect(await rootPage.evaluate(()=>window.employeePrintCalls)).toBe(1);
+  await verifyLoginGates({start,extraServers,newPage,base,employeePassword:personal[2]});
   const after=JSON.parse(fixture('status'));expect(after.reveal_audit).toBe(11);expect(errors).toEqual([]);
   console.log('PASS: direct password reveal without reauthentication; CSRF/role/session checks; audit; encrypted-data failure; account activation; leading zeroes; reminder after relogin; root/subfolder print; no JS errors.');
  }finally{if(browser)await browser.close();for(const child of [server,rootServer,...extraServers]){if(child&&child.exitCode===null){const stopped=new Promise(r=>child.once('exit',r));child.kill();await stopped;}}if(created)fixture('cleanup');}

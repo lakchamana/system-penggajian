@@ -1,6 +1,7 @@
 <?php
 $currentPath=app_request_path();
 $isEmployee=($_SESSION['user']['role']??'superadmin')==='karyawan';
+$portal = $isEmployee ? App\Core\Portal::Employee : App\Core\Portal::Admin;
 $isEmployeeSlip=$isEmployee && $currentPath==='/karyawan/slip';
 $isPortraitSlipReport=$currentPath==='/laporan' && ($isSlip??false);
 $masterLinks=[
@@ -30,7 +31,7 @@ $activeNavGroup=match(true){
  str_starts_with($currentPath,'/master/')=>'master',
  default=>null,
 };
-$navigationSection=$currentPath==='/'?'Dashboard':($activeNavGroup!==null?ucfirst($activeNavGroup):($section??'Penggajian'));
+$navigationSection=$currentPath==='/admin'?'Dashboard':($activeNavGroup!==null?ucfirst($activeNavGroup):($section??'Penggajian'));
 $selectedReport=(string)($_GET['type']??'slip_karyawan');
 if(!isset($reportLinks[$selectedReport]))$selectedReport='slip_karyawan';
 $navGroups=[
@@ -47,13 +48,13 @@ $flashMessages=$_SESSION['flash']??[];unset($_SESSION['flash']);
 <a class="skip-link" href="#main-content">Lewati navigasi</a>
 <button class="sidebar-overlay" aria-label="Tutup navigasi" data-sidebar-close></button>
 <aside class="sidebar" id="sidebar" aria-label="Navigasi utama">
- <a href="<?=e(url(user_home()))?>" class="brand"><span class="brand-mark"><?=icon('leaf')?></span><span>MUTIARA<span class="brand-sub">SISTEM PENGGAJIAN</span></span></a>
+ <a href="<?=e(url($portal->homePath()))?>" class="brand"><span class="brand-mark"><?=icon('leaf')?></span><span>MUTIARA<span class="brand-sub">SISTEM PENGGAJIAN</span></span></a>
  <div class="nav-caption">RUANG KERJA</div>
  <nav class="main-nav" aria-label="Ruang kerja">
  <?php if($isEmployee):?>
  <a class="nav-item-link <?=str_starts_with($currentPath,'/karyawan/slip')?'active':''?>" href="<?=e(url('karyawan/slip'))?>" <?=str_starts_with($currentPath,'/karyawan/slip')?'aria-current="page"':''?>><span class="nav-icon"><?=icon('receipt')?></span><span>Slip Gaji Saya</span></a>
  <?php else:?>
- <a class="nav-item-link <?=$currentPath==='/'?'active':''?>" href="<?=e(url(''))?>" <?=$currentPath==='/'?'aria-current="page"':''?>><span class="nav-icon"><?=icon('grid')?></span><span>Dashboard</span><?php if($currentPath==='/'):?><span class="active-dot"></span><?php endif;?></a>
+ <a class="nav-item-link <?=$currentPath==='/admin'?'active':''?>" href="<?=e(url('/admin'))?>" <?=$currentPath==='/admin'?'aria-current="page"':''?>><span class="nav-icon"><?=icon('grid')?></span><span>Dashboard</span><?php if($currentPath==='/admin'):?><span class="active-dot"></span><?php endif;?></a>
  <?php foreach($navGroups as $group=>[$label,$glyph,$links]):$activeGroup=$activeNavGroup===$group;?>
  <details class="nav-group" data-nav-group="<?=e($group)?>" <?=$activeGroup?'open':''?>><summary class="nav-item-link <?=$activeGroup?'group-active':''?>"><span class="nav-icon"><?=icon($glyph)?></span><span><?=e($label)?></span><?=icon('chevron-down','nav-chevron')?></summary><div class="nav-submenu">
  <?php foreach($links as $link):?><a href="<?=e(url($link['path'],$link['query']))?>" class="<?=$link['active']?'active':''?>" <?=$link['active']?'aria-current="page"':''?>><?=e($link['label'])?></a><?php endforeach;?>
@@ -67,7 +68,7 @@ $flashMessages=$_SESSION['flash']??[];unset($_SESSION['flash']);
  <a class="nav-item-link <?=$currentPath==='/akun-karyawan'?'active':''?>" href="<?=e(url('akun-karyawan'))?>" <?=$currentPath==='/akun-karyawan'?'aria-current="page"':''?>><span class="nav-icon"><?=icon('users')?></span><span>Akun Karyawan</span></a>
  <a class="nav-item-link <?=$currentPath==='/migrasi'||$currentPath==='/arsip'?'active':''?>" href="<?=e(url('migrasi'))?>"><span class="nav-icon"><?=icon('database')?></span><span>Data & Migrasi</span></a>
  <a class="nav-item-link <?=$currentPath==='/profil'?'active':''?>" href="<?=e(url('profil'))?>"><span class="nav-icon"><?=icon('user')?></span><span>Profil Saya</span></a><?php endif;?></nav>
- <div class="sidebar-bottom"><form action="<?=e(url('logout'))?>" method="post"><?=csrf_field()?><button class="logout-button" type="submit"><?=icon('logout')?> Keluar akun</button></form><div class="sidebar-version">Mutiara Hikmah <span>v1.0</span></div></div>
+ <div class="sidebar-bottom"><form action="<?=e(url($portal->logoutPath()))?>" method="post"><?=csrf_field()?><button class="logout-button" type="submit"><?=icon('logout')?> Keluar akun</button></form><div class="sidebar-version">Mutiara Hikmah <span>v1.0</span></div></div>
 </aside>
 <div class="sidebar-resizer" id="sidebar-resizer" role="separator" tabindex="0" aria-label="Atur lebar sidebar" aria-controls="sidebar" aria-orientation="vertical" aria-valuemin="260" aria-valuemax="400" aria-valuenow="260" aria-valuetext="260 piksel" title="Geser untuk mengatur lebar sidebar. Gunakan panah kiri/kanan, atau klik dua kali untuk ukuran awal." hidden><span aria-hidden="true"></span></div>
 <div class="app-main"><header class="topbar"><div class="breadcrumb-area"><button class="mobile-menu icon-button" data-sidebar-toggle aria-label="Buka navigasi" aria-controls="sidebar" aria-expanded="false"><?=icon('menu')?></button><span>Ruang kerja</span><?=icon('chevron')?><strong><?=e($navigationSection)?></strong></div><div class="topbar-right"><span class="local-badge"><span></span> Aplikasi lokal</span><span class="topbar-divider"></span><div class="user-chip"><span class="avatar"><?=e(mb_strtoupper(mb_substr($_SESSION['user']['name']??'P',0,1)))?></span><span><strong><?=e($_SESSION['user']['name']??'Petugas')?></strong><small><?=$isEmployee?'Karyawan':'Superadmin'?></small></span></div></div></header>

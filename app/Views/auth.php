@@ -1,12 +1,20 @@
 <?php
 $mode = $mode ?? ($setup ? 'setup' : 'login');
+$portal = $portal ?? App\Core\Portal::Admin;
+$isEmployee = $portal === App\Core\Portal::Employee;
+$usernameLabel = $isEmployee ? 'NIP' : 'ID pengguna';
 $descriptions = [
     'setup' => 'Buat akun pengelola pertama untuk memulai. Tidak ada kata sandi bawaan.',
-    'login' => 'Masuk ke akun Anda untuk melanjutkan pekerjaan.',
+    'login' => $isEmployee ? 'Masuk untuk melihat slip gaji Anda.' : 'Masuk untuk mengelola penggajian.',
     'forgot' => 'Untuk superadmin, masukkan email pemulihan. Karyawan yang lupa password dapat menghubungi superadmin untuk memperoleh password akunnya.',
     'reset' => 'Buat kata sandi baru sepanjang 12–72 karakter untuk akun Anda.',
 ];
-$action = match ($mode) { 'forgot' => 'forgot-password', 'reset' => 'reset-password', default => $mode };
+$action = match ($mode) {
+    'setup' => '/admin/setup',
+    'forgot' => '/admin/forgot-password',
+    'reset' => '/admin/reset-password',
+    default => $portal->loginPath(),
+};
 $submit = match ($mode) { 'setup' => 'Buat akun pengelola', 'forgot' => 'Kirim tautan pengaturan ulang', 'reset' => 'Simpan kata sandi baru', default => 'Masuk ke ruang kerja' };
 ?>
 <!doctype html>
@@ -22,13 +30,12 @@ $submit = match ($mode) { 'setup' => 'Buat akun pengelola', 'forgot' => 'Kirim t
 <body class="auth-body">
 <main class="auth-shell">
     <section class="auth-story">
-        <a href="<?=e(url(''))?>" class="brand light"><span class="brand-mark"><?=icon('leaf')?></span><span>MUTIARA<span class="brand-sub">SISTEM PENGGAJIAN</span></span></a>
+        <a href="<?=e(url($portal->loginPath()))?>" class="brand light"><span class="brand-mark"><?=icon('leaf')?></span><span>MUTIARA<span class="brand-sub">SISTEM PENGGAJIAN</span></span></a>
         <div class="auth-story-content"><span class="auth-kicker">LEBIH TERTATA. LEBIH BERMAKNA.</span><h1>Setiap kontribusi,<br>layak dikelola<br><em>dengan baik.</em></h1><p>Satu ruang kerja untuk mengelola data karyawan, penghasilan, dan laporan Yayasan Mutiara Hikmah.</p><div class="auth-feature"><?=icon('shield')?><span>Ruang kerja lokal untuk data penggajian Anda.</span></div></div>
         <div class="auth-story-footer">Yayasan Mutiara Hikmah <span>Penggajian, dalam genggaman.</span></div>
     </section>
     <section class="auth-form-panel"><div class="auth-form-inner">
         <span class="auth-form-icon"><?=icon($setup?'leaf':'lock')?></span>
-        <div class="eyebrow"><?=$setup?'LANGKAH PERTAMA':'RUANG KERJA PENGGAJIAN'?></div>
         <h2><?=e($title)?><span class="heading-dot">.</span></h2>
         <p class="auth-description"><?=e($descriptions[$mode])?></p>
         <?php $flashMessages=$_SESSION['flash']??[];unset($_SESSION['flash']);foreach($flashMessages as $f):?>
@@ -45,7 +52,7 @@ $submit = match ($mode) { 'setup' => 'Buat akun pengelola', 'forgot' => 'Kirim t
                 <div class="mb-4"><label class="form-label" for="email">Email pemulihan</label><input class="form-control" type="email" id="email" name="email" maxlength="254" required autocomplete="email" value="<?=e($_POST['email']??'')?>" <?=$mode==='forgot'?'autofocus':''?>></div>
             <?php endif;?>
             <?php if($setup || $mode==='login'):?>
-                <div class="mb-4"><label class="form-label" for="username"><?=$setup?'ID pengguna':'ID pengguna / Nomor induk'?></label><input class="form-control" id="username" name="username" required autocomplete="username" maxlength="50" autofocus value="<?=e($_POST['username']??'')?>" placeholder="<?=$setup?'Masukkan ID pengguna':'Masukkan ID pengguna atau nomor induk'?>"><?php if($setup):?><div class="form-text">3–50 karakter: huruf, angka, titik, garis bawah, atau tanda hubung.</div><?php endif;?></div>
+                <div class="mb-4"><label class="form-label" for="username"><?=e($usernameLabel)?></label><input class="form-control" id="username" name="username" required autocomplete="username" maxlength="50" autofocus value="<?=e(is_string($_POST['username']??null)?$_POST['username']:'')?>" placeholder="<?=e('Masukkan '.$usernameLabel)?>"><?php if($setup):?><div class="form-text">3–50 karakter: huruf, angka, titik, garis bawah, atau tanda hubung.</div><?php endif;?></div>
             <?php endif;?>
             <?php if($mode!=='forgot'):?>
                 <?php if($mode==='reset'):?><input type="hidden" name="token" value="<?=e($token)?>"><?php endif;?>
@@ -59,11 +66,12 @@ $submit = match ($mode) { 'setup' => 'Buat akun pengelola', 'forgot' => 'Kirim t
         <?php endif;?>
         <p class="auth-help"><?=icon('info')?>
             <?php if($setup):?>Simpan ID pengguna, email, dan kata sandi Anda dengan baik.
-            <?php elseif($mode==='login'):?><a href="<?=e(url('forgot-password'))?>">Lupa kata sandi?</a>
-            <?php elseif($mode==='reset' && !$valid):?><a href="<?=e(url('forgot-password'))?>">Minta tautan baru</a>
-            <?php else:?><a href="<?=e(url('login'))?>">Kembali ke halaman masuk</a><?php endif;?>
+            <?php elseif($mode==='login' && $isEmployee):?>Lupa kata sandi? Hubungi petugas penggajian.
+            <?php elseif($mode==='login'):?><a href="<?=e(url('/admin/forgot-password'))?>">Lupa kata sandi?</a>
+            <?php elseif($mode==='reset' && !$valid):?><a href="<?=e(url('/admin/forgot-password'))?>">Minta tautan baru</a>
+            <?php else:?><a href="<?=e(url($portal->loginPath()))?>">Kembali ke halaman masuk</a><?php endif;?>
         </p>
-        <?php if($mode==='reset' && !$valid):?><p class="auth-help"><a href="<?=e(url('login'))?>">Kembali ke halaman masuk</a></p><?php endif;?>
+        <?php if($mode==='reset' && !$valid):?><p class="auth-help"><a href="<?=e(url($portal->loginPath()))?>">Kembali ke halaman masuk</a></p><?php endif;?>
         <div class="auth-copyright">© <?=date('Y')?> Yayasan Mutiara Hikmah</div>
     </div></section>
 </main>

@@ -56,7 +56,7 @@ module.exports = async function verifyCleanHeadings(page, base, fixture, output)
     else await expect(page.locator('.page-heading > a')).toBeVisible();
     if (module === 'p_lain') await expect(page.getByText('Jumlah ini dipakai sekali sebagai Potongan Lain-lain saat menghitung gaji baru.')).toBeVisible();
   }
-  for (const route of ['/', '/transaksi', '/transaksi/form', '/transaksi/form?id=' + fixture.first.id, '/profil', '/migrasi', '/arsip?table=qa_print_archive']) {
+  for (const route of ['/admin', '/transaksi', '/transaksi/form', '/transaksi/form?id=' + fixture.first.id, '/profil', '/migrasi', '/arsip?table=qa_print_archive']) {
     await page.goto(base + route);
     await checkHeading();
     if (route.startsWith('/arsip')) await expect(page.locator('.page-heading')).toContainText('Arsip hanya baca');

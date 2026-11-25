@@ -41,7 +41,7 @@ module.exports=async function onboarding({admin,base,newPage,fixture,output,star
  await admin.locator('#employee-password-modal .modal-footer button').click();await expect(admin.locator('#employee-password-modal')).toBeHidden();
  const token=await csrf(admin),child=await newPage();await login(child,base,'00077','Mutiara@2026!');await expect(child).toHaveURL(base+'/karyawan/slip');await later(child);
  await expect(child.locator('.employee-slip-placeholder')).toContainText('belum tersedia.');await expect(child.locator('.sidebar-note')).toHaveCount(0);
- expect((await save(child,base,payload('00078'),await csrf(child))).status()).toBe(403);
+ expect((await save(child,base,payload('00078'),await csrf(child))).status()).toBe(401);
  const badCsrfBefore=snapshot();expect((await save(admin,base,payload('00078'),'bad')).status()).toBe(419);unchanged(badCsrfBefore,snapshot(),'00078');
  const duplicateBefore=snapshot();expect((await save(admin,base,data,token)).status()).toBe(422);expect(snapshot().account_fingerprints).toEqual(duplicateBefore.account_fingerprints);expect(snapshot().employees).toEqual(duplicateBefore.employees);
  fixture('username_collision');const collisionBefore=snapshot();expect((await save(admin,base,payload('QACOLLISION'),token)).status()).toBe(422);
@@ -59,7 +59,7 @@ module.exports=async function onboarding({admin,base,newPage,fixture,output,star
  for(const [index,overrides] of [{EMPLOYEE_PASSWORD_KEY:' '},{EMPLOYEE_PASSWORD_KEY:'invalid'},{EMPLOYEE_INITIAL_PASSWORD:' '}].entries()){
   const port=await freePort(),address=`http://127.0.0.1:${port}/`+new URL(base).pathname.split('/').filter(Boolean).join('/');
   const server=start(port,path.resolve(__dirname,'../..'),overrides);extraServers.push(server);await ready(address);
-  const failing=await newPage();await login(failing,address,'qa_employee_admin','Qa!Portal-2026-Admin');await expect(failing).toHaveURL(address+'/');await failing.goto(address+'/master/karyawan?new=1');
+  const failing=await newPage();await login(failing,address,'qa_employee_admin','Qa!Portal-2026-Admin','admin');await expect(failing).toHaveURL(address+'/admin');await failing.goto(address+'/master/karyawan?new=1');
   const failedData=payload('0090'+index,'QA Penyimpanan Dibatalkan');await fill(failing,failedData);const failureBefore=snapshot();
   const saveButton=failing.getByRole('button',{name:'Simpan Karyawan & Akun',exact:true});
   const feedback=failing.locator('#feedback-modal');

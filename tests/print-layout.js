@@ -28,17 +28,17 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     server = spawn('php', ['-d', 'variables_order=EGPCS', '-S', `127.0.0.1:${port}`, '-t', root, path.join(root, 'scripts/router.php')], { cwd: root, env: { ...process.env, DB_DATABASE: database }, stdio: 'ignore', windowsHide: true });
     const base = `http://127.0.0.1:${port}`;
     let ready = false;
-    for (let attempt = 0; attempt < 60; attempt++) { try { ready = (await fetch(base + '/login')).ok; } catch {} if (ready) break; await delay(100); }
+    for (let attempt = 0; attempt < 60; attempt++) { try { ready = (await fetch(base + '/admin/login')).ok; } catch {} if (ready) break; await delay(100); }
     if (!ready) throw new Error('Server uji cetak belum siap.');
     browser = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', args: ['--disable-gpu'] });
     const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
     const errors = [];page.on('pageerror', error => errors.push(error.message));
     await page.clock.setFixedTime(new Date('2026-10-31T09:30:25Z'));
-    await page.goto(base + '/login');
-    await page.getByLabel('ID pengguna / Nomor induk', { exact: true }).fill('qa_print');
+    await page.goto(base + '/admin/login');
+    await page.getByLabel('ID pengguna', { exact: true }).fill('qa_print');
     await page.getByLabel('Kata sandi', { exact: true }).fill('Qa!Print-2026-Local');
     await page.getByRole('button', { name: 'Masuk ke ruang kerja', exact: true }).click();
-    await expect(page).toHaveURL(base + '/');
+    await expect(page).toHaveURL(base + '/admin');
     await page.goto(base + '/master/bagian?new=1');
     await expect(page.locator('.master-form-panel')).toBeVisible();
     await page.locator('#master-kd_bagian').fill('QA999');

@@ -50,7 +50,7 @@ function linkFromMessage() {
   expect(link).toBeTruthy(); return link;
 }
 async function requestReset(page, base, email = 'qa-auth@example.com') {
-  await page.goto(base + '/forgot-password');
+  await page.goto(base + '/admin/forgot-password');
   await closeFeedback(page);
   await page.getByLabel('Email pemulihan', { exact: true }).fill(email);
   await page.getByRole('button', { name: 'Kirim tautan pengaturan ulang' }).click();
@@ -58,8 +58,8 @@ async function requestReset(page, base, email = 'qa-auth@example.com') {
   await closeFeedback(page);
 }
 async function login(page, base, password) {
-  await page.goto(base + '/login'); await closeFeedback(page);
-  await page.getByLabel('ID pengguna / Nomor induk', { exact: true }).fill('qa_auth');
+  await page.goto(base + '/admin/login'); await closeFeedback(page);
+  await page.getByLabel('ID pengguna', { exact: true }).fill('qa_auth');
   await page.getByLabel('Kata sandi', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Masuk ke ruang kerja' }).click();
 }
@@ -81,31 +81,31 @@ async function submitPassword(page, password, confirmation = password) {
         SMTP_ENCRYPTION: 'none', SMTP_USERNAME: '', SMTP_PASSWORD: '', MAIL_FROM_ADDRESS: 'qa-sender@example.com' }, stdio: 'ignore'
     });
     for (let i = 0; i < 80; i++) {
-      try { if ((await fetch(base + '/setup')).ok) break; } catch {}
+      try { if ((await fetch(base + '/admin/setup')).ok) break; } catch {}
       if (i === 79) throw new Error('Server PHP uji tidak siap.');
       await new Promise(resolve => setTimeout(resolve, 100));
     }
     browser = await chromium.launch({ channel: 'chrome', headless: true });
     const oldContext = await browser.newContext();
     const oldPage = await oldContext.newPage();
-    await oldPage.goto(base + '/setup');
+    await oldPage.goto(base + '/admin/setup');
     await oldPage.getByLabel('Nama lengkap', { exact: true }).fill('QA Pemulihan');
     await oldPage.getByLabel('Email pemulihan', { exact: true }).fill('qa-auth@example.com');
     await oldPage.getByLabel('ID pengguna', { exact: true }).fill('qa_auth');
     await oldPage.getByLabel('Kata sandi', { exact: true }).fill('Qa!Auth-Before-2026');
     await oldPage.getByLabel('Konfirmasi kata sandi', { exact: true }).fill('Qa!Auth-Before-2026');
     await oldPage.getByRole('button', { name: 'Buat akun pengelola' }).click();
-    await expect(oldPage).toHaveURL(base + '/login'); await closeFeedback(oldPage);
-    await login(oldPage, base, 'Qa!Auth-Before-2026'); await expect(oldPage).toHaveURL(base + '/');
+    await expect(oldPage).toHaveURL(base + '/admin/login'); await closeFeedback(oldPage);
+    await login(oldPage, base, 'Qa!Auth-Before-2026'); await expect(oldPage).toHaveURL(base + '/admin');
     const page = await browser.newPage();
     const errors = []; page.on('pageerror', error => errors.push(error.message));
-    await page.goto(base + '/login');
+    await page.goto(base + '/admin/login');
     await page.getByRole('link', { name: 'Lupa kata sandi?' }).click();
-    await expect(page).toHaveURL(base + '/forgot-password');
+    await expect(page).toHaveURL(base + '/admin/forgot-password');
     await page.getByRole('link', { name: 'Kembali ke halaman masuk' }).click();
-    await expect(page).toHaveURL(base + '/login');
-    await page.goto(base + '/forgot-password');
-    const csrfResponse = await page.request.post(base + '/forgot-password', { form: { email: 'qa-auth@example.com' } });
+    await expect(page).toHaveURL(base + '/admin/login');
+    await page.goto(base + '/admin/forgot-password');
+    const csrfResponse = await page.request.post(base + '/admin/forgot-password', { form: { email: 'qa-auth@example.com' } });
     expect(csrfResponse.status()).toBe(419);
     await requestReset(page, base, 'unknown@example.com'); expect(messages).toHaveLength(0);
     await requestReset(page, base); expect(messages).toHaveLength(1);
@@ -120,14 +120,14 @@ async function submitPassword(page, password, confirmation = password) {
     await page.goto(firstLink); await closeFeedback(page);
     await expect(page.getByRole('button', { name: 'Simpan kata sandi baru' })).toHaveCount(0);
     await page.getByRole('link', { name: 'Minta tautan baru' }).click();
-    await expect(page).toHaveURL(base + '/forgot-password');
+    await expect(page).toHaveURL(base + '/admin/forgot-password');
     rejectNext = true; fixture('limits');
     await requestReset(page, base); expect(messages).toHaveLength(2);
-    await page.goto(secondLink); await expect(page.getByLabel('Kata sandi baru', { exact: true })).toBeVisible();
+    await page.goto(secondLink.replace('/admin/reset-password', '/reset-password')); await expect(page.getByLabel('Kata sandi baru', { exact: true })).toBeVisible();
     await submitPassword(page, 'Qa!Auth-After-2026', 'Qa!Auth-Mismatch-2026');
     await expect(page.locator('#feedback-message')).toContainText('Konfirmasi'); await closeFeedback(page);
     const csrf = await page.locator('[name=_csrf]').inputValue();
-    const invalid = await page.request.post(base + '/reset-password', {
+    const invalid = await page.request.post(base + '/admin/reset-password', {
       headers: { 'X-Requested-With': 'XMLHttpRequest' }, form: { _csrf: csrf, token: new URL(secondLink).searchParams.get('token'), password: 'short', password_confirmation: 'short' }
     });
     expect(invalid.status()).toBe(422);
@@ -135,15 +135,15 @@ async function submitPassword(page, password, confirmation = password) {
     await expect(page.locator('#password')).toHaveAttribute('type', 'text');
     await page.getByRole('button', { name: 'Sembunyikan kata sandi', exact: true }).click();
     await submitPassword(page, 'Qa!Auth-After-2026');
-    await expect(page).toHaveURL(base + '/login'); await closeFeedback(page);
+    await expect(page).toHaveURL(base + '/admin/login'); await closeFeedback(page);
     const after = JSON.parse(fixture('status'));
     expect(after.tokens).toHaveLength(0); expect(after.user.session_version).toBe(2); expect(after.audit).toBe(1);
-    await oldPage.goto(base + '/profil'); await expect(oldPage).toHaveURL(base + '/login');
+    await oldPage.goto(base + '/profil'); await expect(oldPage).toHaveURL(base + '/admin/login');
     await page.goto(secondLink); await closeFeedback(page);
     await expect(page.getByRole('alert')).toContainText('Tautan tidak valid');
     await login(page, base, 'Qa!Auth-Before-2026');
     await expect(page.locator('#feedback-message')).toContainText('tidak sesuai'); await closeFeedback(page);
-    await login(page, base, 'Qa!Auth-After-2026'); await expect(page).toHaveURL(base + '/');
+    await login(page, base, 'Qa!Auth-After-2026'); await expect(page).toHaveURL(base + '/admin');
     await page.goto(base + '/profil'); await expect(page.getByLabel('Email pemulihan')).toHaveValue('qa-auth@example.com');
     await page.getByLabel('Kata sandi saat ini').fill('Qa!Auth-After-2026');
     await page.getByLabel('Email pemulihan').fill('updated@example.com');
@@ -160,7 +160,7 @@ async function submitPassword(page, password, confirmation = password) {
     const qaDir = path.join(root, 'storage/qa/auth'); fs.mkdirSync(qaDir, { recursive: true });
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
-      for (const [name, route] of [['login','/login'],['forgot','/forgot-password'],['reset',new URL(linkFromMessage()).pathname.replace('/' + path.basename(root), '') + new URL(linkFromMessage()).search]]) {
+      for (const [name, route] of [['login','/admin/login'],['forgot','/admin/forgot-password'],['reset',new URL(linkFromMessage()).pathname.replace('/' + path.basename(root), '') + new URL(linkFromMessage()).search]]) {
         await page.goto(base + route); await closeFeedback(page);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
         await page.screenshot({ path: path.join(qaDir, `${name}-${width}.png`), fullPage: true });

@@ -22,7 +22,7 @@ async function startServer(folder){
   const server=spawn(php,['-d','variables_order=EGPCS','-S',`127.0.0.1:${port}`,'-t',folder?path.dirname(root):root,path.join(root,'scripts/router.php')],{cwd:root,env:{...process.env,DB_DATABASE:database},stdio:'ignore',windowsHide:true});
   const base=`http://127.0.0.1:${port}`+(folder?'/'+path.basename(root):'');
   for(let attempt=0;attempt<60;attempt++){
-    try{if((await fetch(base+'/login')).ok)return {base,server};}catch{}
+    try{if((await fetch(base+'/admin/login')).ok)return {base,server};}catch{}
     await wait(100);
   }
   server.kill();throw new Error('Server fixture belum siap.');
@@ -38,8 +38,8 @@ async function startServer(folder){
       const context=await browser.newContext({viewport:{width:1600,height:1000}});const page=await context.newPage();
       const errors=[];page.on('pageerror',error=>errors.push(error.message));
       page.on('response',response=>{if(response.status()>=400)errors.push(response.status()+' '+response.url());});
-      await page.goto(base+'/login');await page.getByLabel('ID pengguna',{exact:true}).fill(data.username);await page.getByLabel('Kata sandi',{exact:true}).fill(data.password);
-      await page.getByRole('button',{name:'Masuk ke ruang kerja',exact:true}).click();await expect(page).toHaveURL(base+'/');
+      await page.goto(base+'/admin/login');await page.getByLabel('ID pengguna',{exact:true}).fill(data.username);await page.getByLabel('Kata sandi',{exact:true}).fill(data.password);
+      await page.getByRole('button',{name:'Masuk ke ruang kerja',exact:true}).click();await expect(page).toHaveURL(base+'/admin');
       const baseline=fixture('snapshot');
       await page.getByRole('link',{name:'Data & Migrasi',exact:true}).click();
       await expect(page.locator('.migration-inventory-table tbody tr')).toHaveCount(19);

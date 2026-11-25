@@ -1,23 +1,44 @@
 <?php
 declare(strict_types=1);
 require __DIR__.'/app/bootstrap.php';
-use App\Core\Database;
+use App\Core\{Database,Portal};
 use App\Controllers\{AuthController,DashboardController,MasterController,PayrollController,ReportController,EmployeeController,EmployeeAccountController};
 $path=app_request_path();
 $method=$_SERVER['REQUEST_METHOD']??'GET';
+$portal = Portal::forPath($path);
+if ($portal === null) {
+    http_response_code(404);
+    $errorMessage = 'Halaman yang Anda cari tidak ditemukan.';
+    require __DIR__.'/app/Views/error.php';
+    exit;
+}
+$adminIps = $_ENV['ADMIN_ALLOWED_IPS'] ?? getenv('ADMIN_ALLOWED_IPS');
+if (!$portal->allowsAddress((string)$adminIps, $_SERVER['REMOTE_ADDR'] ?? '')) {
+    $errorMessage = 'Akses admin tidak diizinkan dari perangkat ini.';
+    if (expects_json()) json_response(['error'=>$errorMessage], 403);
+    http_response_code(403);
+    require __DIR__.'/app/Views/error.php';
+    exit;
+}
+if ($path === '/' || $path === '/login') {
+    if ($method === 'GET') redirect(Portal::Employee->loginPath());
+    http_response_code(405);
+    header('Allow: GET');
+    exit;
+}
 if(!in_array($method,['GET','POST'],true)){http_response_code(405);header('Allow: GET, POST');exit;}
-if($path==='/setup'){(new AuthController())->setup();exit;}
-if($path==='/login'){(new AuthController())->login();exit;}
-if($path==='/forgot-password'){(new AuthController())->forgotPassword();exit;}
-if($path==='/reset-password'){(new AuthController())->resetPassword();exit;}
-if(empty($_SESSION['user'])){if(expects_json())json_response(['error'=>'Silakan masuk kembali.'],401);redirect('/login');}
+$portal->startSession();
+if($path==='/setup' || $path==='/admin/setup'){(new AuthController())->setup();exit;}
+if($path===$portal->loginPath()){(new AuthController())->login($portal);exit;}
+if($path==='/forgot-password' || $path==='/admin/forgot-password'){(new AuthController())->forgotPassword();exit;}
+if($path==='/reset-password' || $path==='/admin/reset-password'){(new AuthController())->resetPassword();exit;}
+if(empty($_SESSION['user'])){if(expects_json())json_response(['error'=>'Silakan masuk kembali.'],401);redirect($portal->loginPath());}
 $q=Database::connection()->prepare('SELECT u.*,k.nip,k.nama AS employee_name FROM app_users u LEFT JOIN karyawan k ON k.id=u.employee_id WHERE u.id=?');$q->execute([$_SESSION['user']['id']]);$user=$q->fetch();
-if(!$user || !$user['is_active'] || !in_array($user['role'],['superadmin','karyawan'],true) || (int)$user['session_version']!==(int)$_SESSION['user']['session_version'] || ($user['role']==='karyawan' && ($user['nip']===null || $user['username']!==$user['nip']))){$_SESSION=[];if(expects_json())json_response(['error'=>'Sesi berakhir. Silakan masuk kembali.'],401);redirect('/login');}
+if(!$user || !$user['is_active'] || $user['role']!==$portal->value || (int)$user['session_version']!==(int)$_SESSION['user']['session_version'] || ($portal===Portal::Employee && ($user['nip']===null || $user['username']!==$user['nip']))){$_SESSION=[];if(expects_json())json_response(['error'=>'Sesi berakhir. Silakan masuk kembali.'],401);redirect($portal->loginPath());}
 $_SESSION['user']=account_session($user);
 unset($user);
-if($path==='/logout' && $method==='POST'){(new AuthController())->logout();exit;}
-if($_SESSION['user']['role']==='karyawan'){
-    if($path==='/'){redirect(user_home());}
+if($path===$portal->logoutPath() && $method==='POST'){(new AuthController())->logout($portal);exit;}
+if($portal===Portal::Employee){
     if($path==='/karyawan/ubah-password'){(new EmployeeController())->password();exit;}
     if($path==='/karyawan/slip' && $method==='GET'){(new EmployeeController())->index();exit;}
     if($path==='/karyawan/slip/pdf' && $method==='GET'){(new EmployeeController())->pdf();exit;}
@@ -28,7 +49,7 @@ if($_SESSION['user']['role']==='karyawan'){
 if($path==='/akun-karyawan'){(new EmployeeAccountController())->index();exit;}
 if($path==='/akun-karyawan/password' && $method==='POST'){(new EmployeeAccountController())->reveal();exit;}
 if($path==='/profil'){(new AuthController())->profile();exit;}
-if($path==='/'){(new DashboardController())->index();exit;}
+if($path==='/admin'){(new DashboardController())->index();exit;}
 if($path==='/migrasi'){(new DashboardController())->migration();exit;}
 if($path==='/arsip'){(new DashboardController())->archive();exit;}
 if($path==='/master/tunj_konsumsi'){(new MasterController())->consumption();exit;}

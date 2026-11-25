@@ -38,8 +38,12 @@ Salinan pribadi bersifat opsional dan tidak perlu digunakan untuk bekerja bersam
 
 1. Klik **Start All** pada Laragon untuk mengaktifkan Apache dan MySQL.
 2. Pada penggunaan pertama atau setelah folder proyek dipindahkan/diubah namanya, klik dua kali **`JALANKAN.bat`** di folder proyek. Launcher menghubungkan `www/system-penggajian` ke folder proyek saat ini dan membuka **http://localhost/system-penggajian/**. Pada penggunaan berikutnya cukup **Start All**, lalu buka alamat tersebut. Tidak perlu menyalin proyek ke folder `www` atau menjalankan server PHP terpisah.
-3. Jika database belum memiliki akun, buat nama, ID pengguna, email pemulihan, dan kata sandi minimal 12 karakter. Jika memakai backup SQL, masuk menggunakan akun yang ada dalam backup. Aplikasi tidak menyediakan kredensial bawaan.
-4. Masuk. Periode awal mengikuti transaksi terbaru yang tersedia pada database; tanpa transaksi aplikasi menampilkan keadaan kosong.
+3. Untuk menyiapkan akun pertama, buka **http://localhost/system-penggajian/admin/login**, lalu isi nama, ID pengguna, email pemulihan, dan kata sandi minimal 12 karakter. Jika memakai backup SQL, masuk dengan akun yang ada dalam backup.
+4. Setelah admin masuk, dashboard menampilkan periode transaksi terbaru jika ada.
+
+Alamat utama membuka **Masuk Karyawan**. Untuk superadmin, tambahkan `/admin/login` setelah alamat aplikasi, misalnya `http://localhost/system-penggajian/admin/login`. Pada instalasi kosong, pintu admin mengarahkan ke formulir pembuatan akun pertama. Setelah pembaruan ini, masuk kembali karena kedua pintu memakai sesi terpisah.
+
+Untuk membatasi superadmin ke PC tertentu, isi `ADMIN_ALLOWED_IPS` di `.env` server dengan IP PC admin yang dilihat Apache, misalnya `ADMIN_ALLOWED_IPS=192.168.1.22`. Pisahkan dengan koma jika ada lebih dari satu. Daftar kosong atau belum disetel tidak membatasi perangkat. Jika daftar terisi, semua akses admin termasuk login dan reset kata sandi memerlukan IP yang terdaftar. Entri yang tidak valid menutup akses admin sampai diperbaiki. Jika IP PC berubah, perbarui nilainya langsung di server. Akses karyawan tidak dibatasi oleh daftar ini.
 
 Pada instalasi lokal awal, data aplikasi utama sudah dimigrasikan. Repositori publik hanya berisi kode, skema, dan dokumentasi: backup, ekspor database, nominal gaji asli, kredensial, serta hasil QA yang memuat data pribadi tetap disimpan lokal dan tidak disertakan. Instalasi baru perlu melakukan migrasi menggunakan backup milik pengguna. Database `penggajian_test` digunakan khusus pengujian dan tidak menjadi database aplikasi utama.
 
@@ -68,7 +72,7 @@ php scripts/create-user.php --username=nama_pengguna --name="Nama Lengkap" --ema
 
 Skrip menghasilkan kata sandi acak yang ditampilkan sekali di terminal. ID atau email yang sudah dipakai ditolak; akun lama tidak ditimpa. Ubah kata sandi sementara melalui **Profil Saya** setelah masuk.
 
-Tautan **Lupa kata sandi?** di halaman masuk mengirim tautan reset lewat PHPMailer SMTP. Isi `SMTP_HOST`, `SMTP_PORT`, `SMTP_ENCRYPTION`, `SMTP_AUTH`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM_ADDRESS`, dan `MAIL_FROM_NAME` di `.env`. Contoh Gmail memakai `smtp.gmail.com`, port `587`, enkripsi `tls`, dan `SMTP_AUTH=true`; isi username serta alamat pengirim dengan email Gmail pengirim. `SMTP_PASSWORD` memakai App Password Google. Pembuatan App Password memerlukan Verifikasi 2 Langkah; lihat [panduan resmi Google](https://support.google.com/accounts/answer/185833?hl=id). Kredensial cukup disimpan di `.env` lokal.
+Tautan **Lupa kata sandi?** di halaman masuk admin mengirim tautan reset lewat PHPMailer SMTP. Isi `SMTP_HOST`, `SMTP_PORT`, `SMTP_ENCRYPTION`, `SMTP_AUTH`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM_ADDRESS`, dan `MAIL_FROM_NAME` di `.env`. Contoh Gmail memakai `smtp.gmail.com`, port `587`, enkripsi `tls`, dan `SMTP_AUTH=true`; isi username serta alamat pengirim dengan email Gmail pengirim. `SMTP_PASSWORD` memakai App Password Google. Pembuatan App Password memerlukan Verifikasi 2 Langkah; lihat [panduan resmi Google](https://support.google.com/accounts/answer/185833?hl=id). Kredensial cukup disimpan di `.env` lokal.
 
 Pastikan `APP_URL` sama dengan alamat aplikasi yang dapat dibuka penerima email, termasuk subfolder, misalnya `http://localhost/system-penggajian`. Alamat localhost hanya dapat digunakan pada komputer yang menjalankan aplikasi. Untuk akses komputer lain, gunakan alamat server yang dapat dijangkau penerima.
 

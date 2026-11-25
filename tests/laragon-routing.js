@@ -111,7 +111,7 @@ async function verifySidebar(page, base, folder) {
     }
   }
   await page.setViewportSize({ width: 1600, height: 1000 });
-  await page.goto(base + '/');
+  await page.goto(base + '/admin');
   await transactions.locator('summary').click();
   await transactions.getByRole('link', { name: 'Penggajian', exact: true }).click();
   await expect(page).toHaveURL(base + '/transaksi');
@@ -245,7 +245,7 @@ async function verify(browser, folder) {
   try {
     let ready = false;
     for (let attempt = 0; attempt < 50; attempt++) {
-      try { ready = (await fetch(base + '/login')).ok; } catch {}
+      try { ready = (await fetch(base + '/admin/login')).ok; } catch {}
       if (ready) break;
       if (server.exitCode !== null) throw new Error('The isolated PHP test server exited.');
       await delay(100);
@@ -261,14 +261,17 @@ async function verify(browser, folder) {
       if (address.origin === new URL(base).origin && !address.pathname.startsWith(prefix + '/')) failures.push('Request escaped the application folder: ' + address.pathname);
     });
     await page.goto(base + '/');
-    await expect(page).toHaveURL(base + '/login');
-    await expect(page.locator('.auth-form')).toHaveAttribute('action', prefix + '/login');
-    await page.getByLabel('ID pengguna / Nomor induk', { exact: true }).fill('qa_penggajian');
+    await expect(page).toHaveURL(base + '/karyawan/login');
+    await expect(page.getByLabel('NIP', { exact: true })).toBeVisible();
+    await page.goto(base + '/admin');
+    await expect(page).toHaveURL(base + '/admin/login');
+    await expect(page.locator('.auth-form')).toHaveAttribute('action', prefix + '/admin/login');
+    await page.getByLabel('ID pengguna', { exact: true }).fill('qa_penggajian');
     await page.getByLabel('Kata sandi', { exact: true }).fill('Qa!Payroll-2026-Local');
     await page.getByRole('button', { name: 'Masuk ke ruang kerja' }).click();
-    await expect(page).toHaveURL(base + '/');
+    await expect(page).toHaveURL(base + '/admin');
     await expect(page.getByRole('heading', { name: 'Dashboard Penggajian.' })).toBeVisible();
-    await expect(page.locator('.main-nav > .nav-item-link.active')).toHaveAttribute('href', prefix + '/');
+    await expect(page.locator('.main-nav > .nav-item-link.active')).toHaveAttribute('href', prefix + '/admin');
     await verifySidebar(page, base, folder);
     await verifySearchAndReportLayout(page, base, folder);
     await expect(page).toHaveURL(base + '/transaksi');
@@ -322,7 +325,7 @@ async function verify(browser, folder) {
     const archive = await page.request.get(base + '/storage/legacy/export.json');
     expect(archive.status()).toBe(403);
     await page.getByRole('button', { name: 'Keluar akun', exact: true }).click();
-    await expect(page).toHaveURL(base + '/login');
+    await expect(page).toHaveURL(base + '/admin/login');
     expect(failures).toEqual([]);
     console.log(`PASS: ${folder ? 'folder' : 'domain root'} login, assets, navigation, forms, API, CSRF, archive protection, and logout.`);
   } finally {

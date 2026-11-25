@@ -39,7 +39,7 @@ module.exports=async function verifyLayout(page,base,fixture,output){
    await expect(page.locator('#sampai-year')).toHaveValue('2026');await expect(page.locator('#sampai-month')).toHaveValue('10');
   }
  };
- await page.goto(base+'/');
+ await page.goto(base+'/admin');
  await expect(page.locator('.department-table th').nth(1)).toHaveCSS('text-align','center');
  await expect(page.locator('.department-table tbody td').nth(1)).toHaveCSS('text-align','center');
  await expect(page.locator('.department-table th').nth(2)).toHaveCSS('text-align','right');
