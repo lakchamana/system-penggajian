@@ -27,6 +27,10 @@
 @media screen{
  .employee-print-document{margin-top:24px;max-width:100%}
  .slip-scroll-hint{display:none}
+ .legacy-slip-label{width:24%}
+ .legacy-slip-identity td:last-child,.legacy-slip-period{width:auto}
+ .legacy-workday-label{width:16.5%}
+ .legacy-slip-attendance :is(.legacy-slip-label,.legacy-workday-label){padding-right:2mm;white-space:normal}
 }
 @media screen and (max-width:1090px){
  .slip-scroll-hint{display:block;margin:16px 0 6px}
