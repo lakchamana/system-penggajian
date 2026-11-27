@@ -20,16 +20,18 @@ async function verifyPasswordToggle(page, id) {
  const bounds=await toggle.boundingBox();
  expect(bounds.width).toBeGreaterThanOrEqual(44);
  expect(bounds.height).toBeGreaterThanOrEqual(44);
- await expect(toggle.locator('.password-eye-show')).toBeVisible();
- await expect(toggle.locator('.password-eye-hide')).toBeHidden();
+ await expect(toggle.locator('.password-eye-closed')).toBeVisible();
+ await expect(toggle.locator('.password-eye-open')).toBeHidden();
  await toggle.focus();
  await page.keyboard.press('Space');
  await expect(input).toHaveAttribute('type','text');
  await expect(toggle).toHaveAccessibleName('Sembunyikan kata sandi');
- await expect(toggle.locator('.password-eye-show')).toBeHidden();
- await expect(toggle.locator('.password-eye-hide')).toBeVisible();
+ await expect(toggle.locator('.password-eye-closed')).toBeHidden();
+ await expect(toggle.locator('.password-eye-open')).toBeVisible();
  await page.keyboard.press('Enter');
  await expect(input).toHaveAttribute('type','password');
+ await expect(toggle).toHaveAccessibleName('Tampilkan kata sandi');
+ await expect(toggle.locator('.password-eye-closed')).toBeVisible();
 }
 async function verifyModalOnPhone(page) {
  const spacer=await page.addStyleTag({content:'body{min-height:1400px}'});

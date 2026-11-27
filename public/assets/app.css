@@ -40,8 +40,8 @@
 .password-input button:not([hidden]){display:grid;place-items:center}
 .password-input button:hover{background:#edf7f0;color:var(--green)}
 .password-input button:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
-.password-input button .password-eye-hide,.password-input button[data-password-visible] .password-eye-show{display:none}
-.password-input button[data-password-visible] .password-eye-hide{display:block}
+.password-input button .password-eye-open,.password-input button[data-password-visible] .password-eye-closed{display:none}
+.password-input button[data-password-visible] .password-eye-open{display:block}
 .password-input .form-control{min-height:48px}
 @media(max-width:1400px){.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.page-heading{flex-wrap:wrap}.page-heading>div{min-width:0;flex:1 1 220px}.page-heading>.btn{white-space:normal}.distribution-summary{flex-wrap:wrap;gap:18px}.chart-legend{flex-wrap:wrap}.slip-header{flex-wrap:wrap;gap:12px}.slip-columns{grid-template-columns:1fr}.slip-identity p{flex-wrap:wrap}.slip-identity strong{overflow-wrap:anywhere}.slip-net{flex-wrap:wrap;gap:8px}.auth-help{align-items:flex-start}}

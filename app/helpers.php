@@ -81,5 +81,5 @@ function icon(string $name, string $class = ''): string {
 function password_toggle(string $inputId): string {
     $id = e($inputId);
     return '<button type="button" data-password-toggle="'.$id.'" aria-controls="'.$id.'" aria-label="Tampilkan kata sandi" hidden>'
-        .icon('eye', 'password-eye-show').icon('eye-off', 'password-eye-hide').'</button>';
+        .icon('eye-off', 'password-eye-closed').icon('eye', 'password-eye-open').'</button>';
 }
