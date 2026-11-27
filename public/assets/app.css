@@ -232,29 +232,6 @@
 .print-document-heading p{font-size:10pt;line-height:1.35;margin:1mm 0;color:#000}
 .print-document-heading .print-document-meta{font-size:9pt}
 .legacy-report-footer{font:10pt "Times New Roman",Times,serif;color:#000;margin:4mm 0 0}
-.slips-document{overflow-x:auto}
-.legacy-slip.slip{--slip-label-width:30mm;--slip-separator-width:3mm;width:194mm;max-width:none;box-sizing:border-box;margin:0 auto 6mm;padding:4mm 0 3mm;background:#fff;border:1px solid #bbb;border-radius:0;color:#000;font:10pt/1.2 "Times New Roman",Times,serif}
-.legacy-slip-body{width:158mm;margin-left:25mm}
-.legacy-slip-title{font:700 11pt "Times New Roman",Times,serif;text-align:center;margin:0 0 4mm;color:#000}
-.legacy-slip .slip-identity{display:block;margin:0;font:inherit;color:#000}
-.legacy-identity-row{display:grid;grid-template-columns:var(--slip-label-width) var(--slip-separator-width) minmax(0,1fr);min-height:5mm;line-height:1.3;overflow-wrap:anywhere}
-.legacy-slip-attendance{display:grid;grid-template-columns:43.8% 10.8% 45.4%;align-items:end;padding:1mm 0 .8mm;font-size:10pt;line-height:1.3}
-.legacy-attendance-pair{display:flex;align-items:baseline;gap:2mm;white-space:nowrap}.legacy-attendance-metric{display:inline-grid;grid-template-columns:auto 2mm minmax(4mm,auto);column-gap:.5mm}
-.legacy-slip-period{grid-column:3;display:grid;grid-template-columns:auto 2mm auto 11mm;justify-content:end;gap:2mm;align-items:baseline;white-space:nowrap}.legacy-slip-period>span:last-child{text-align:right}.legacy-attendance-metric:first-child{grid-template-columns:var(--slip-label-width) var(--slip-separator-width) 5mm;column-gap:0}
-.legacy-slip-components{table-layout:fixed;width:100%;border-collapse:collapse;font:inherit;color:#000}
-.slip-income-label-col{width:19.7%}.slip-colon-col{width:2.3%}.slip-currency-col{width:4%}.slip-income-amount-col{width:17.8%}.slip-gutter-col{width:10.8%}.slip-deduction-label-col{width:22.4%}.slip-deduction-amount-col{width:16.7%}
-.legacy-slip-components th{border-top:.5pt solid #000;border-bottom:.5pt solid #000;text-align:center;font-size:12pt;font-weight:400;padding:.8mm 0}
-.legacy-slip-components td{height:5.1mm;line-height:1.12;padding:.25mm 0;vertical-align:top;overflow-wrap:anywhere}
-.legacy-slip-components .slip-gutter{padding:0}
-.legacy-slip-component-label{display:flex;justify-content:space-between;align-items:baseline;gap:1mm}.legacy-slip-component-label>[data-slip-quantity]{flex-shrink:0;min-width:4mm;margin-right:7mm;text-align:right}
-.legacy-slip-components .legacy-slip-amount{text-align:right;font-size:10pt;white-space:nowrap;overflow-wrap:normal;font-variant-numeric:tabular-nums}
-.legacy-slip-components .slip-amount-long{font-size:8.5pt}.legacy-slip-components .slip-amount-extra-long{font-size:7pt}
-.legacy-slip-components tfoot tr:first-child td{border-top:.5pt solid #000;padding-top:1mm}
-.legacy-slip-net td{padding-bottom:1mm}.legacy-slip-net .legacy-slip-amount{font-weight:700}
-.legacy-slip-signatures{display:grid;grid-template-columns:43.8% 10.8% 45.4%;text-align:center;border-top:.5pt solid #000;padding-top:1mm;overflow-wrap:anywhere;align-items:start}
-.legacy-slip-issued{grid-column:3;grid-row:1;font-size:8.5pt;min-height:4.5mm;white-space:nowrap;text-align:center}
-.legacy-slip-accounting{grid-column:1;grid-row:2}.legacy-slip-receiver{grid-column:3;grid-row:2}.legacy-slip-accounting>span,.legacy-slip-receiver>span{display:block}
-.legacy-signature-space{height:7mm}.signature-name-long{font-size:8pt;line-height:1.15}
 @media print{
  @page{size:A4 landscape;margin:12mm}
  html,body{background:#fff!important;color:#000!important}
@@ -275,10 +252,6 @@
  thead{display:table-header-group}tfoot{display:table-row-group}
  tr{break-inside:avoid;page-break-inside:avoid}
  .print-report-section{break-before:page}.print-report-section:first-child{break-before:auto}
- .slips-document{overflow:visible;max-width:none;margin:0}
- .legacy-slip.slip{width:194mm;margin:0;padding:4mm 0 2mm;border:0;break-inside:avoid;page-break-inside:avoid;break-after:page;page-break-after:always}
- .legacy-slip.slip:last-child{break-after:auto;page-break-after:auto}
- .legacy-slip-components thead{display:table-row-group}
 }
 
 /* Shared transaction feedback */

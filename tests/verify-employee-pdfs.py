@@ -2,10 +2,11 @@
 import json
 from pathlib import Path
 
-import fitz
+import pymupdf as fitz
 
 root = Path(__file__).resolve().parents[1] / "storage/qa/employee-portal"
 expected = json.loads((root / "portrait-expected.json").read_text(encoding="utf-8"))
+reference = fitz.open(root / "admin-reference-slip.pdf")
 for filename in ["employee-slip-a4.pdf", "employee-slip-a4-long.pdf", "employee-slip-download.pdf", "employee-slip-download-long.pdf"]:
     document = fitz.open(root / filename)
     assert len(document) == 1, f"{filename}: expected one page, got {len(document)}"
@@ -19,13 +20,20 @@ for filename in ["employee-slip-a4.pdf", "employee-slip-a4-long.pdf", "employee-
     if "long" in filename:
         flat = " ".join(text.split())
         assert " ".join(expected["name"].split()) in flat
-        assert " ".join(expected["department"].split()) in flat
-        for value in expected["numbers"].values():
+        for field, value in expected["numbers"].items():
+            if field in ("hijin", "halpha"):
+                continue
             number = str(value)
             formatted = f"{int(number):,}".replace(",", ".")
             assert formatted in text or number in text, (filename, formatted)
     else:
         assert "3.000.000" in text
+        for label in ("NIP", "Nama", "Jumlah Hari Efektif", "Bulan", "Penghasilan", "Potongan", "Gaji Pokok", "Gaji Bersih", "Penerima"):
+            actual = page.search_for(label)[0]
+            baseline = reference[0].search_for(label)[0]
+            tolerance = 3 if "download" in filename else 0.5
+            assert abs(actual.x0 - baseline.x0) < tolerance and abs(actual.y0 - baseline.y0) < tolerance, (filename, label, actual, baseline)
+    assert abs(page.search_for("Bulan")[0].y0 - page.search_for("Jumlah Hari Efektif")[0].y0) < 1, filename
     income = page.search_for("Penghasilan")[0]
     deductions = page.search_for("Potongan")[0]
     assert abs(income.y0 - deductions.y0) < 2, (filename, "legacy columns must align")

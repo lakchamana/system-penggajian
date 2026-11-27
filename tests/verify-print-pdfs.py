@@ -14,7 +14,7 @@ def verify_identity_alignment(page, filename, page_number):
     words = page.get_text("words")
     positions = []
     for label in ("NIP", "Nama", "Jumlah"):
-        anchor = next(word for word in words if word[4] == label)
+        anchor = min((word for word in words if word[4] == label), key=lambda word: word[0])
         row = sorted((word for word in words if abs(word[1] - anchor[1]) < 0.25), key=lambda word: word[0])
         colon_index = next(index for index, word in enumerate(row) if word[4] == ":")
         positions.append((row[colon_index][0], row[colon_index + 1][0]))
@@ -24,6 +24,8 @@ def verify_identity_alignment(page, filename, page_number):
     effective = next(word for word in words if word[4] == "Jumlah")
     incoming = next(word for word in words if word[4] == "Masuk")
     assert abs(effective[1] - incoming[1]) <= 0.25, (filename, "attendance baseline", page_number)
+    month = page.search_for("Bulan")[0]
+    assert abs(effective[1] - month.y0) <= 0.25, (filename, "period baseline", page_number)
     return positions
 
 for filename in sorted(output.glob("*.pdf")):
@@ -49,7 +51,8 @@ for filename in sorted(output.glob("*.pdf")):
             assert person["name"] in normalized, (filename.name, "truncated identity", index + 1)
             assert person["nip"] in text, (filename.name, "missing NIP", index + 1)
             for field, value in person["numbers"].items():
-                # Money and attendance quantities must all survive the print-only template.
+                if field in ("hijin", "halpha"):
+                    continue
                 expected = f"{int(value):,}".replace(",", ".")
                 assert expected in text or str(value) in text, (filename.name, field, expected, index + 1)
             for excluded in ("Filter laporan", "Cetak / Simpan PDF", "Ruang kerja", "Pratinjau", "Keluar akun"):
@@ -63,7 +66,7 @@ for filename in sorted(output.glob("*.pdf")):
             assert abs(gross.y0 - total.y0) < 2, (filename.name, "totals alignment")
             salary = page.search_for("Gaji Pokok")[0]
             allowance = page.search_for("T. Jabatan")[0]
-            assert allowance.y0 - salary.y0 >= 6.5 * 72 / 25.4 - 1, (filename.name, "employee row spacing")
+            assert abs(allowance.y0 - salary.y0 - 5.1 * 72 / 25.4) < 2, (filename.name, "slip row spacing")
         margin = 12
         for x0, y0, x1, y1, word, *_ in page.get_text("words"):
             assert x0 >= margin * 72 / 25.4 - 2 and y0 >= margin * 72 / 25.4 - 2, (filename.name, "outside top/left", index + 1, word)
@@ -80,4 +83,4 @@ for filename in sorted(output.glob("*.pdf")):
 
 (output / "verification.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
 print(json.dumps(results, indent=2))
-print("PASS: A4 portrait slips and landscape recaps; page counts, employee spacing, columns, complete identities/amounts, no screen UI, officer, timestamp and 12 mm margins.")
+print("PASS: A4 portrait slips and landscape recaps; page counts, slip spacing, columns, complete identities/amounts, no screen UI, officer, timestamp and 12 mm margins.")

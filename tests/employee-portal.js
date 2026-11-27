@@ -139,7 +139,7 @@ async function verifyLoginGates({start,extraServers,newPage,base,employeePasswor
    const currentSlip=state.slips.some(row=>row.nip===`DUMMY00${i}`&&Number(row.bulan)===state.current_month&&Number(row.tahun)===state.current_year);
    await expect(page.locator('[data-print]')).toBeEnabled({enabled:currentSlip});expect(await page.evaluate(()=>window.employeePrintCalls)).toBe(0);
    if(currentSlip)await expect(page.locator('.employee-print-document')).toBeVisible();else await expect(page.locator('.employee-slip-placeholder')).toContainText('belum tersedia.');
-   await page.goto(base+'/karyawan/slip?bulan=10&tahun=2026');await expect(page.locator('.employee-print-slip')).toHaveCount(1);await expect(page.locator('.employee-print-document')).toBeVisible();expect(await page.evaluate(()=>window.employeePrintCalls)).toBe(0);
+   await page.goto(base+'/karyawan/slip?bulan=10&tahun=2026');await expect(page.locator('.legacy-slip')).toHaveCount(1);await expect(page.locator('.employee-print-document')).toBeVisible();expect(await page.evaluate(()=>window.employeePrintCalls)).toBe(0);
    await page.getByRole('button',{name:'Cetak',exact:true}).click();expect(await page.evaluate(()=>window.employeePrintCalls)).toBe(1);
    if(i===1){await page.pdf({path:path.join(output,'employee-slip-a4.pdf'),preferCSSPageSize:true,printBackground:true});await downloadPdf(page,'employee-slip-download.pdf');await page.evaluate(()=>dispatchEvent(new Event('afterprint')));await expect(page.locator('.employee-print-document')).toBeVisible();}
    await page.goto(base+'/karyawan/ubah-password');await expect(page.locator('.employee-notice,.sidebar-note')).toHaveCount(0);await expect(page.getByLabel('Kata sandi baru',{exact:true})).toHaveAttribute('minlength','8');
@@ -163,7 +163,7 @@ async function verifyLoginGates({start,extraServers,newPage,base,employeePasswor
   await page.goto(base+'/karyawan/slip/detail?id='+first.id);await expect(page).toHaveURL(base+'/karyawan/slip?bulan=10&tahun=2026');expect(await page.evaluate(()=>window.employeePrintCalls)).toBe(0);await expect(page.locator('[data-slip-field=tbersih]')).toHaveText('3.000.000');
   await page.goto(base+'/karyawan/slip?bulan=1&tahun=2026&view=1');await expect(page.getByText('Slip gaji Januari 2026 belum tersedia.',{exact:true})).toBeVisible();await expect(page.locator('[data-print]')).toBeDisabled();await expect(page.getByRole('button',{name:'Unduh PDF',exact:true})).toBeDisabled();expect(await page.evaluate(()=>window.employeePrintCalls)).toBe(0);
   for(const bad of ['bulan=13&tahun=2026','bulan=&tahun=2026','bulan=10&tahun=abc']){const response=await page.goto(base+'/karyawan/slip?'+bad+'&view=1');expect(response.status()).toBe(422);await closeFeedback(page);await expect(page.locator('.employee-filters')).toBeVisible();expect(await page.evaluate(()=>window.employeePrintCalls)).toBe(0);}
-  await page.goto(base+'/karyawan/slip?bulan=10&tahun=2026&nip=DUMMY002&view=1');expect(await page.evaluate(()=>window.employeePrintCalls)).toBe(0);await expect(page.locator('.employee-print-slip')).toHaveAttribute('data-slip-nip','DUMMY001');
+  await page.goto(base+'/karyawan/slip?bulan=10&tahun=2026&nip=DUMMY002&view=1');expect(await page.evaluate(()=>window.employeePrintCalls)).toBe(0);await expect(page.locator('.legacy-slip')).toHaveAttribute('data-slip-nip','DUMMY001');
   const fields=['gapok','t_jabatan','t_harian','t_konsumsi','ulembur','uinfal','uovertime','lain_lain','kelebihan','lain1','makan','cash_bon','pinjaman_lunak','absensi','tabungan','arisan','pinjaman_bsm','p_anak','plain','tpenghasilan','tpotongan','tbersih'];
   for(const field of fields)await expect(page.locator(`[data-slip-field="${field}"]`)).toHaveText(['gapok','tpenghasilan','tbersih'].includes(field)?'3.000.000':'0');
   // The attachment endpoint always resolves the authenticated employee, never a browser NIP.
@@ -177,9 +177,16 @@ async function verifyLoginGates({start,extraServers,newPage,base,employeePasswor
   await choose(page,'slip-year','2026');await expect(page.locator('.employee-slip-placeholder')).toContainText('Januari 2026 belum tersedia.');await choose(page,'slip-year','2027');await expect(page.locator('.employee-print-document')).toContainText(extreme.name);
   // A future history entry must not replace the current calendar default.
   await page.goto(base+'/karyawan/slip');await expect(page.locator('#slip-year')).toHaveValue(String(state.current_year));await expect(page.locator('#slip-month')).toHaveValue(String(state.current_month));await expect(page.locator(`#slip-year option[value="${state.current_year}"]`)).toHaveCount(1);
-  for(const width of [1440,390,360]){
+  for(const width of [1440,390,360,320]){
    await page.setViewportSize({width,height:1000});await page.goto(base+'/karyawan/slip?bulan=10&tahun=2026');await noOverflow(page);await page.screenshot({path:path.join(output,`preview-${width}.png`),fullPage:true});
    const layout=await page.locator('.employee-filters').evaluate(form=>Array.from(form.children,e=>({top:e.getBoundingClientRect().top,bottom:e.getBoundingClientRect().bottom})));if(width===1440)expect(Math.max(...layout.map(r=>r.bottom))-Math.min(...layout.map(r=>r.bottom))).toBeLessThan(2);
+   if(width<761){
+    await expect(page.locator('.slip-scroll-hint')).toBeVisible();
+    const region=page.locator('.employee-print-document');
+    expect(await region.evaluate(element=>element.scrollWidth>element.clientWidth)).toBe(true);
+    await region.focus();await page.keyboard.press('ArrowRight');
+    await expect.poll(()=>region.evaluate(element=>element.scrollLeft)).toBeGreaterThan(0);
+   }
    await page.getByRole('button',{name:'Cetak',exact:true}).click();expect(await page.evaluate(()=>window.employeePrintCalls)).toBe(1);
    if(width===360){await page.getByRole('button',{name:'Buka navigasi'}).click();await expect(page.locator('body')).toHaveClass(/sidebar-open/);await expect(page.locator('.sidebar').getByRole('link',{name:'Ubah Password',exact:true})).toBeVisible();await page.getByRole('button',{name:'Tutup navigasi',exact:true}).click({position:{x:350,y:50}});await expect(page.locator('body')).not.toHaveClass(/sidebar-open/);}
    await page.goto(base+'/karyawan/slip?bulan=1&tahun=2027');await noOverflow(page);await page.screenshot({path:path.join(output,`preview-long-${width}.png`),fullPage:true});
@@ -188,7 +195,19 @@ async function verifyLoginGates({start,extraServers,newPage,base,employeePasswor
    await page.goto(base+'/karyawan/ubah-password');await noOverflow(page);await page.screenshot({path:path.join(output,`password-${width}.png`),fullPage:true});
   }
   console.log('PASS: own-period selection; legacy links; invalid/empty periods do not print; ownership and old-session isolation; long-value portrait fixtures; 1440/390/360 layouts.');
-  const admin=await newPage();await login(admin,base,'qa_employee_admin',adminPassword,'admin');await expect(admin).toHaveURL(base+'/admin');await admin.goto(base+'/akun-karyawan');
+  const admin=await newPage();await login(admin,base,'qa_employee_admin',adminPassword,'admin');await expect(admin).toHaveURL(base+'/admin');
+  await page.setViewportSize({width:1440,height:1000});
+  await page.goto(base+'/karyawan/slip?bulan=10&tahun=2026');
+  await admin.goto(base+'/laporan?type=slip_karyawan&bulan=10&tahun=2026&nip=DUMMY001&view=1');
+  const slipMarkup=page=>page.locator('.legacy-slip').evaluate(element=>{
+   const copy=element.cloneNode(true);
+   copy.querySelector('time').textContent='';
+   copy.querySelector('.legacy-slip-accounting > span:last-child').textContent='';
+   return copy.outerHTML;
+  });
+  expect(await slipMarkup(page)).toBe(await slipMarkup(admin));
+  await admin.pdf({path:path.join(output,'admin-reference-slip.pdf'),preferCSSPageSize:true,printBackground:true});
+  await admin.goto(base+'/akun-karyawan');
   await expect(admin.getByRole('heading',{name:'Buat akun karyawan'})).toHaveCount(0);await expect(admin.locator('#account-employee,#reveal-admin-password,#reveal-password-form')).toHaveCount(0);
   const actor=state.accounts.find(a=>a.username==='DUMMY001'),row=admin.locator(`[data-account-id="${actor.id}"]`),modal=admin.locator('#employee-password-modal');
   const closePassword=async()=>{await modal.locator('.modal-footer').getByRole('button',{name:'Tutup',exact:true}).click();await expect(modal).toBeHidden();await expect(admin.locator('.modal-backdrop')).toHaveCount(0);await expect(admin.locator('#reveal-password-value')).toBeEmpty();};

@@ -1,0 +1,57 @@
+@page{size:A4 portrait;margin:12mm}
+.slips-document{overflow-x:auto}
+.legacy-slip.slip{width:194mm;max-width:none;box-sizing:border-box;margin:0 auto 6mm;padding:4mm 0 3mm;background:#fff;border:1px solid #bbb;border-radius:0;color:#000;font:10pt/1.2 "Times New Roman",Times,serif}
+.legacy-slip-body{width:158mm;margin-left:25mm}
+.legacy-slip-title{font:700 11pt "Times New Roman",Times,serif;text-align:center;margin:0 0 4mm;color:#000}
+.legacy-slip .slip-identity,.legacy-slip-attendance{display:table;width:100%;margin:0;table-layout:fixed;border-collapse:collapse;font:inherit;line-height:1.3;color:#000}
+.legacy-slip-identity td{height:5mm;padding:0;vertical-align:top;overflow-wrap:anywhere;word-wrap:break-word}
+.legacy-slip-label{width:18.99%}.legacy-slip-separator{width:1.90%}.legacy-slip-identity td:last-child{width:79.11%}
+.legacy-slip-attendance td{padding:1mm 0 .8mm;white-space:nowrap;vertical-align:bottom}
+.legacy-effective-days{width:3.48%}.legacy-workday-label{width:11.90%}.legacy-workday-separator{width:1.58%}.legacy-workday-count{width:3.80%}
+.legacy-slip-period{width:58.35%;text-align:right}.legacy-slip-period>span{display:inline-block;margin-left:2mm}.legacy-slip-period>span:nth-child(2){width:2mm}.legacy-slip-period>span:last-child{width:11mm}
+.legacy-slip-components{table-layout:fixed;width:100%;border-collapse:collapse;font:inherit;color:#000}
+.slip-income-label-col{width:19.7%}.slip-colon-col{width:2.3%}.slip-currency-col{width:4%}.slip-income-amount-col{width:17.8%}.slip-deduction-label-col{width:22.4%}.slip-deduction-amount-col{width:16.7%}
+.legacy-slip-components th{border-top:.5pt solid #000;border-bottom:.5pt solid #000;text-align:center;font-size:12pt;font-weight:400;padding:.8mm 0}
+.legacy-slip-components td{height:5.1mm;line-height:1.12;padding:.25mm 0;vertical-align:top;overflow-wrap:anywhere}
+.legacy-slip-components .slip-column-widths td{height:0;line-height:0;font-size:0;padding:0;border:0}
+.legacy-slip-components .slip-gutter{width:10.8%;padding:0}
+.legacy-slip-component-label{display:flex;justify-content:space-between;align-items:baseline;gap:1mm}.legacy-slip-component-label>[data-slip-quantity]{flex-shrink:0;min-width:4mm;margin-right:7mm;text-align:right}
+.legacy-slip-components .legacy-slip-amount{text-align:right;font-size:10pt;white-space:nowrap;overflow-wrap:normal;font-variant-numeric:tabular-nums}
+.legacy-slip-components .slip-amount-long{font-size:8.5pt}.legacy-slip-components .slip-amount-extra-long{font-size:7pt}
+.legacy-slip-components tfoot tr:first-child td{border-top:.5pt solid #000;padding-top:1mm}
+.legacy-slip-net td{padding-bottom:1mm}.legacy-slip-net .legacy-slip-amount{font-weight:700}
+.legacy-slip-signatures{display:grid;grid-template-columns:43.8% 10.8% 45.4%;text-align:center;border-top:.5pt solid #000;padding-top:1mm;overflow-wrap:anywhere;align-items:start}
+.legacy-slip-issued{grid-column:3;grid-row:1;font-size:8.5pt;min-height:4.5mm;white-space:nowrap;text-align:center}
+.legacy-slip-accounting{grid-column:1;grid-row:2}.legacy-slip-receiver{grid-column:3;grid-row:2}.legacy-slip-accounting>span,.legacy-slip-receiver>span{display:block}
+.legacy-signature-space{height:7mm}.signature-name-long{font-size:8pt;line-height:1.15}
+@media screen{
+ .employee-print-document{margin-top:24px;max-width:100%}
+ .slip-scroll-hint{display:none}
+}
+@media screen and (max-width:1090px){
+ .slip-scroll-hint{display:block;margin:16px 0 6px}
+ .employee-print-document{margin-top:0}
+}
+@media print{
+ body{margin:0;padding:0}
+ .slips-document{overflow:visible;margin:0}
+ .legacy-slip.slip{width:186mm;margin:0 auto;padding:4mm 0 2mm;border:0;break-inside:avoid;page-break-inside:avoid;break-after:page;page-break-after:always}
+ .legacy-slip.slip:last-child{break-after:auto;page-break-after:auto}
+ .legacy-slip-body{margin-left:21mm}
+ .legacy-slip-period>span{display:inline}
+ .legacy-slip-period>span:nth-child(2){margin-right:1mm}
+ .legacy-slip-period>span:last-child{margin-left:6mm}
+ .legacy-slip-components thead{display:table-row-group}
+ .legacy-slip-components td{padding:0;word-wrap:break-word}
+ .legacy-slip-components tfoot td{height:auto}
+ .legacy-slip-net td{padding-bottom:1mm}
+ .legacy-slip-component-label{display:block;position:relative}
+ .legacy-slip-component-label>[data-slip-quantity]{position:absolute;top:0;right:7mm;margin-right:0}
+ .legacy-slip-signatures{display:block}
+ .legacy-slip-issued,.legacy-slip-receiver{width:45.4%}
+ .legacy-slip-issued{margin-left:54.6%}
+ .legacy-slip-accounting{float:left;width:43.8%}
+ .legacy-slip-receiver{float:right}
+ .legacy-slip-signatures::after{content:'';display:block;clear:both}
+ .legacy-slip-accounting>span,.legacy-slip-receiver>span{word-wrap:break-word}
+}

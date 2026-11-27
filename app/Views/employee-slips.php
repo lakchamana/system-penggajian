@@ -10,8 +10,10 @@
 </form>
 </section>
 <?php if($rows):?>
-<style media="print">@page{size:A4 portrait;margin:12mm}</style>
-<div class="employee-print-document" data-employee-print aria-label="Slip gaji <?=e(month_name($month))?> <?=$year?>"><?php foreach($rows as $row):require __DIR__.'/employee-slip-print.php';endforeach;?></div>
+<p class="slip-scroll-hint muted-small no-print" id="slip-scroll-hint">Geser ke samping untuk melihat semua kolom.</p>
+<div class="employee-print-document slips-document" role="region" tabindex="0" aria-label="Slip gaji <?=e(month_name($month))?> <?=$year?>" aria-describedby="slip-scroll-hint">
+ <?php foreach($rows as $row):require __DIR__.'/slip.php';endforeach;?>
+</div>
 <?php else:?>
 <section class="employee-slip-placeholder no-print" aria-label="Slip belum tersedia">
  <div class="employee-skeleton-heading" aria-hidden="true"><span></span><span></span></div>

@@ -7,17 +7,22 @@ $quantityFields=['ulembur'=>'lembur','uinfal'=>'infal','uovertime'=>'overtime'];
 <article class="slip legacy-slip" aria-label="Slip gaji <?=e($row['nama'])?>" data-slip-nip="<?=e($row['nip'])?>">
  <div class="legacy-slip-body">
  <h2 class="legacy-slip-title">SLIP GAJI KARYAWAN YAYASAN MUTIARA HIKMAH</h2>
- <div class="slip-identity legacy-slip-identity">
-  <div class="legacy-identity-row"><span>NIP</span><span>:</span><span><?=e($row['nip'])?></span></div>
-  <div class="legacy-identity-row"><span>Nama</span><span>:</span><span><?=e($row['nama'])?></span></div>
- </div>
- <div class="legacy-slip-attendance">
-  <div class="legacy-attendance-pair"><span class="legacy-attendance-metric"><span>Jumlah Hari Efektif</span><span>:</span><span data-slip-quantity="hefektif"><?=e($row['hefektif'])?></span></span><span class="legacy-attendance-metric"><span>Masuk Kerja</span><span>:</span><span data-slip-quantity="hmasuk"><?=e($row['hmasuk'])?></span></span></div>
-  <div class="legacy-slip-period"><span>Bulan</span><span>:</span><span><?=e(month_name((int)$row['bulan']))?></span><span><?=e($row['tahun'])?></span></div>
- </div>
+ <table class="slip-identity legacy-slip-identity" role="presentation"><tbody>
+  <tr><td class="legacy-slip-label">NIP</td><td class="legacy-slip-separator">:</td><td><?=e($row['nip'])?></td></tr>
+  <tr><td class="legacy-slip-label">Nama</td><td class="legacy-slip-separator">:</td><td><?=e($row['nama'])?></td></tr>
+ </tbody></table>
+ <table class="legacy-slip-attendance" role="presentation"><tbody><tr>
+  <td class="legacy-slip-label">Jumlah Hari Efektif</td><td class="legacy-slip-separator">:</td><td class="legacy-effective-days" data-slip-quantity="hefektif"><?=e($row['hefektif'])?></td>
+  <td class="legacy-workday-label">Masuk Kerja</td><td class="legacy-workday-separator">:</td><td class="legacy-workday-count" data-slip-quantity="hmasuk"><?=e($row['hmasuk'])?></td>
+  <td class="legacy-slip-period"><span>Bulan</span><span>:</span><span><?=e(month_name((int)$row['bulan']))?></span><span><?=e($row['tahun'])?></span></td>
+ </tr></tbody></table>
  <table class="legacy-slip-components">
-  <colgroup><col class="slip-income-label-col"><col class="slip-colon-col"><col class="slip-currency-col"><col class="slip-income-amount-col"><col class="slip-gutter-col"><col class="slip-deduction-label-col"><col class="slip-colon-col"><col class="slip-currency-col"><col class="slip-deduction-amount-col"></colgroup>
-  <thead><tr><th colspan="4" scope="colgroup">Penghasilan</th><th class="slip-gutter"></th><th colspan="4" scope="colgroup">Potongan</th></tr></thead>
+  <colgroup span="4"></colgroup><colgroup span="1"></colgroup><colgroup span="4"></colgroup>
+  <thead>
+   <?php // Dompdf fixes the column widths from the first row. ?>
+   <tr class="slip-column-widths" aria-hidden="true"><td class="slip-income-label-col"></td><td class="slip-colon-col"></td><td class="slip-currency-col"></td><td class="slip-income-amount-col"></td><td class="slip-gutter"></td><td class="slip-deduction-label-col"></td><td class="slip-colon-col"></td><td class="slip-currency-col"></td><td class="slip-deduction-amount-col"></td></tr>
+   <tr><th colspan="4" scope="colgroup">Penghasilan</th><th class="slip-gutter"></th><th colspan="4" scope="colgroup">Potongan</th></tr>
+  </thead>
   <tbody>
   <?php foreach($incomeFields as $index=>$incomeField):$deductionField=$deductionFields[$index]??null;?>
    <tr>

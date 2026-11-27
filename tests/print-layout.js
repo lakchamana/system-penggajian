@@ -66,7 +66,6 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
       const isSlip = query.type.startsWith('slip_');
       if (isSlip) {
         await expect(page.locator('.admin-slip-preview')).toBeVisible();
-        await expect(page.locator('.admin-slip-print')).toBeHidden();
         const preview = await page.locator('.legacy-slip').first().boundingBox();
         expect(preview.width).toBeGreaterThan(preview.height);
       }
@@ -79,18 +78,14 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
       for (const stamp of await page.locator('[data-print-timestamp]').all()) await expect(stamp).toHaveText('31-Oct-2026, 16:30:25 WIB');
       await page.emulateMedia({media:'print'});
       if (isSlip) {
-        await expect(page.locator('.admin-slip-preview')).toBeHidden();
-        await expect(page.locator('.admin-slip-print')).toBeVisible();
-        const cell = page.locator('.employee-legacy-components tbody td').first();
-        // Chromium rounds layout sizes to fractions of a CSS pixel.
-        expect((await cell.boundingBox()).height).toBeGreaterThanOrEqual(6.5 * 96 / 25.4 - 0.1);
+        await expect(page.locator('.admin-slip-preview .legacy-slip').first()).toBeVisible();
+        await expect(page.locator('.legacy-slip')).toHaveCount(await page.locator('.admin-slip-preview .legacy-slip').count());
       }
       await page.pdf({ path: path.join(output, filename + '.pdf'), preferCSSPageSize: true, printBackground: true, displayHeaderFooter: false, scale: 1 });
       await page.emulateMedia({media:'screen'});
       await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
       if (isSlip) {
         await expect(page.locator('.admin-slip-preview')).toBeVisible();
-        await expect(page.locator('.admin-slip-print')).toBeHidden();
       }
     };
     await report({ type: 'slip_karyawan', nip: fixture.reference.nip, bulan:'9' }, 'reference-slip');
@@ -133,7 +128,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await page.goto(base + '/laporan?type=slip_karyawan&bulan=1&tahun=2099&view=1');
     await expect(page.getByRole('button', { name: 'Cetak / Simpan PDF', exact: true })).toHaveCount(0);
     expect(errors).toEqual([]);
-    console.log('PASS: CRUD Master, tujuh laporan, kedua slip dan batch A4 portrait melalui tombol cetak; preview tetap landscape setelah cetak; spasi template karyawan; pintasan slip, nominal, petugas, jam WIB, data kosong dan mobile.');
+    console.log('PASS: CRUD Master, tujuh laporan, kedua slip dan batch A4 portrait; pratinjau kembali ke tampilan layar; pintasan slip, nominal, petugas, jam WIB, data kosong dan mobile.');
   } finally {
     await browser?.close();
     if (server) { server.kill();if (server.exitCode === null) await new Promise(resolve => server.once('exit', resolve)); }
