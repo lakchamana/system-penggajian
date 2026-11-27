@@ -1,6 +1,7 @@
 <?php
 $incomeFields=array_keys(App\Domain\PrintLayout::INCOME);
 $deductionFields=array_keys(App\Domain\PrintLayout::DEDUCTIONS);
+$officerName=$officers[(int)$row['id']];
 $amountClass=static function(mixed $value): string {$length=strlen(App\Domain\PrintLayout::amount($value));return $length>20?'slip-amount-extra-long':($length>16?'slip-amount-long':'');};
 $quantityFields=['ulembur'=>'lembur','uinfal'=>'infal','uovertime'=>'overtime'];
 ?>
@@ -39,7 +40,7 @@ $quantityFields=['ulembur'=>'lembur','uinfal'=>'infal','uovertime'=>'overtime'];
  </table>
  <div class="legacy-slip-signatures">
   <div class="legacy-slip-issued"><?=e($print['location'])?>, <time data-print-timestamp><?=e($print['timestamp'])?></time></div>
-  <div class="legacy-slip-accounting"><span>Accounting</span><div class="legacy-signature-space"></div><span class="<?=mb_strlen($print['officer'])>60?'signature-name-long':''?>"><?=e($print['officer'])?></span></div>
+  <div class="legacy-slip-accounting"><span>Accounting</span><div class="legacy-signature-space"></div><span class="<?=mb_strlen($officerName)>60?'signature-name-long':''?>"><?=e($officerName)?></span></div>
   <div class="legacy-slip-receiver"><span>Penerima</span><div class="legacy-signature-space"></div><span class="<?=mb_strlen($row['nama'])>60?'signature-name-long':''?>"><?=e($row['nama'])?></span></div>
  </div>
  </div>

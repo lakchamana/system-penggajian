@@ -31,7 +31,7 @@ def verify_identity_alignment(page, filename, page_number):
 for filename in sorted(output.glob("*.pdf")):
     document = fitz.open(filename)
     is_slip = filename.stem in expected_slips
-    expected_size = (210, 297) if is_slip else (297, 210)
+    expected_size = (297, 210)
     if is_slip:
         assert len(document) == expected_slips[filename.stem], (filename.name, len(document))
     if filename.stem in ("rekap_periode", "rekap_periode_bagian", "detailed"):
@@ -83,4 +83,4 @@ for filename in sorted(output.glob("*.pdf")):
 
 (output / "verification.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
 print(json.dumps(results, indent=2))
-print("PASS: A4 portrait slips and landscape recaps; page counts, slip spacing, columns, complete identities/amounts, no screen UI, officer, timestamp and 12 mm margins.")
+print("PASS: A4 landscape slips and recaps; page counts, slip spacing, columns, complete identities/amounts, no screen UI, officer, timestamp and 12 mm margins.")

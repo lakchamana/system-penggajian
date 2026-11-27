@@ -1,5 +1,25 @@
 'use strict';
 document.addEventListener('DOMContentLoaded', function () {
+ const openDialogs=new Set();
+ let scrollPosition=null;
+ document.addEventListener('show.bs.modal',event=>{
+  if(event.defaultPrevented)return;
+  const element=event.target;
+  if(element.parentElement!==document.body)document.body.append(element);
+  openDialogs.add(element);
+  if(scrollPosition||!matchMedia('(max-width: 767px), (pointer: coarse)').matches)return;
+  scrollPosition={x:window.scrollX,y:window.scrollY};
+  document.body.style.setProperty('--modal-scroll-top',-scrollPosition.y+'px');
+  document.body.classList.add('modal-viewport-locked');
+ });
+ document.addEventListener('hidden.bs.modal',event=>{
+  openDialogs.delete(event.target);
+  if(openDialogs.size||!scrollPosition)return;
+  document.body.classList.remove('modal-viewport-locked');
+  document.body.style.removeProperty('--modal-scroll-top');
+  window.scrollTo({left:scrollPosition.x,top:scrollPosition.y,behavior:'instant'});
+  scrollPosition=null;
+ },true);
  const dialog=document.getElementById('feedback-modal');
  if(!dialog||!window.bootstrap?.Modal)return;
  const modal=bootstrap.Modal.getOrCreateInstance(dialog,{backdrop:'static'});
@@ -32,14 +52,14 @@ document.addEventListener('DOMContentLoaded', function () {
   list.hidden=!list.children.length;cancel.hidden=!event.confirmation;cancel.textContent=event.cancelLabel||'Kembali Periksa';
   accept.textContent=event.primaryLabel||(event.confirmation?'Lanjutkan Simpan':event.severity==='error'?'Perbaiki data':'Mengerti');
   accept.onclick=()=>{accepted=true;modal.hide();};
-  dialog.addEventListener('shown.bs.modal',()=>{(event.confirmation?cancel:accept).focus();},{once:true});
+  dialog.addEventListener('shown.bs.modal',()=>{(event.confirmation?cancel:accept).focus({preventScroll:true});},{once:true});
   dialog.addEventListener('hidden.bs.modal',()=>{
    accept.onclick=null;active=false;
    const first=event.severity==='error'?(event.issues||[]).find(issue=>issue.field):null;
    const field=first?document.querySelector('[name="'+CSS.escape(first.field)+'"]'):null;
    const target=field?.hidden?document.getElementById(field.id+'-toggle'):field;
    if(dialog.contains(document.activeElement)||document.activeElement===document.body){
-    if(target&&!target.disabled)target.focus();else if(previous?.isConnected)previous.focus();
+    if(target&&!target.disabled)target.focus();else if(previous?.isConnected)previous.focus({preventScroll:true});
    }
    item.resolve(accepted);runQueue();
   },{once:true});

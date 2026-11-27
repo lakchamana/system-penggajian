@@ -4,7 +4,7 @@ namespace App\Controllers;
 
 use App\Core\{Controller,Database};
 use App\Domain\{PayrollPeriod,PayrollValidationException,PrintLayout};
-use App\Services\{EmployeeAccounts,EmployeeSlipPdf,PayrollRepository,PayrollWorkflow};
+use App\Services\{EmployeeAccounts,EmployeeSlipPdf,PayslipOfficers,PayrollRepository,PayrollWorkflow};
 
 final class EmployeeController extends Controller {
     private function employee(): array {
@@ -30,12 +30,18 @@ final class EmployeeController extends Controller {
         if(!$error){
             $q=$db->prepare($this->selectSql().' AND CAST(p.bulan AS UNSIGNED)=? AND CAST(p.tahun AS UNSIGNED)=? ORDER BY p.id');$q->execute([$nip,$month,$year]);$rows=$q->fetchAll();
         }
+        $officers=(new PayslipOfficers($db))->forRows($rows);
+        if($officers===null){
+            http_response_code(503);
+            $error=PayslipOfficers::UNAVAILABLE;
+            $rows=[];
+        }
         $q=$db->prepare('SELECT DISTINCT tahun FROM penghasilan WHERE nip=? ORDER BY tahun DESC');$q->execute([$nip]);$years=$q->fetchAll(\PDO::FETCH_COLUMN);
         $years=array_filter($years,static fn($value)=>ctype_digit((string)$value) && (int)$value>=1900 && (int)$value<=9999);
         $years=array_unique([...$years,(string)$currentYear,(string)$year]);rsort($years,SORT_NUMERIC);
         $remind=!empty($_SESSION['user']['must_change_password']) && empty($_SESSION['employee_password_reminder_shown']);
         if($remind)$_SESSION['employee_password_reminder_shown']=true;
-        $this->view('employee-slips',compact('month','year','years','rows','error','remind')+['title'=>'Slip Gaji Saya','section'=>'Karyawan','print'=>PrintLayout::metadata('')]);
+        $this->view('employee-slips',compact('month','year','years','rows','error','remind','officers')+['title'=>'Slip Gaji Saya','section'=>'Karyawan','print'=>PrintLayout::metadata('')]);
     }
 
     public function detail(): void {
@@ -51,7 +57,9 @@ final class EmployeeController extends Controller {
         $q=Database::connection()->prepare($this->selectSql().' AND CAST(p.bulan AS UNSIGNED)=? AND CAST(p.tahun AS UNSIGNED)=? ORDER BY p.id');
         $q->execute([$_SESSION['user']['nip'],$month,$year]);$rows=$q->fetchAll();
         if(!$rows){http_response_code(404);$this->view('error',['errorMessage'=>'Slip gaji pada periode ini belum tersedia.'],false);return;}
-        $document=(new EmployeeSlipPdf())->render($rows);
+        $officers=(new PayslipOfficers(Database::connection()))->forRows($rows);
+        if($officers===null){http_response_code(503);$this->view('error',['errorMessage'=>PayslipOfficers::UNAVAILABLE],false);return;}
+        $document=(new EmployeeSlipPdf())->render($rows,$officers);
         header('Content-Type: application/pdf');
         header('Content-Disposition: attachment; filename="slip-gaji-'.$year.'-'.str_pad((string)$month,2,'0',STR_PAD_LEFT).'.pdf"');
         header('Cache-Control: no-store, private');

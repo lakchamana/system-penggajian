@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace App\Controllers;
 use App\Core\{Controller,Database};
-use App\Services\PayrollRepository;
+use App\Services\{PayslipOfficers,PayrollRepository};
 use App\Domain\{PayrollFields,PayrollPeriod,PayrollValidationException,PrintLayout};
 final class ReportController extends Controller {
     public const TYPES=['slip_karyawan'=>'Slip per Karyawan','slip_bagian'=>'Slip per Bagian','rekap_bagian'=>'Rekap Gaji per Bagian','rekap_periode'=>'Rekap Rentang Periode','rekap_periode_bagian'=>'Rekap Periode per Bagian','absensi'=>'Rekap Absensi','gapok'=>'Rekap Gaji Pokok'];
@@ -48,7 +48,12 @@ final class ReportController extends Controller {
         $employees=$repo->employeeOptions();
         $detailed=!$isSlip&&!in_array($type,['gapok','absensi'],true)&&($_GET['rincian']??'')==='1';
         $print=PrintLayout::metadata((string)$_SESSION['user']['name']);
+        $officers=$isSlip?(new PayslipOfficers($db))->forRows($rows):[];
+        if($officers===null){
+            http_response_code(503);
+            $error=PayslipOfficers::UNAVAILABLE;
+        }
         $yearOptions=$repo->years([$period['tahun'],$startYear,$endYear]);
-        $this->view('reports',['yearOptions'=>$yearOptions,'print'=>$print,'title'=>'Slip & Laporan','section'=>'Laporan','types'=>self::TYPES,'type'=>$type,'reportTitle'=>self::TYPES[$type],'period'=>$period,'isRange'=>$isRange,'isSlip'=>$isSlip,'employeeScope'=>$employeeScope,'scope'=>$scope,'nip'=>$nip,'startMonth'=>$startMonth,'startYear'=>$startYear,'endMonth'=>$endMonth,'endYear'=>$endYear,'error'=>$error,'view'=>$view,'rows'=>$rows,'totals'=>$totals,'rangeLabel'=>$rangeLabel,'departments'=>$repo->departments(),'employees'=>$employees,'detailed'=>$detailed]);
+        $this->view('reports',compact('officers')+['yearOptions'=>$yearOptions,'print'=>$print,'title'=>'Slip & Laporan','section'=>'Laporan','types'=>self::TYPES,'type'=>$type,'reportTitle'=>self::TYPES[$type],'period'=>$period,'isRange'=>$isRange,'isSlip'=>$isSlip,'employeeScope'=>$employeeScope,'scope'=>$scope,'nip'=>$nip,'startMonth'=>$startMonth,'startYear'=>$startYear,'endMonth'=>$endMonth,'endYear'=>$endYear,'error'=>$error,'view'=>$view,'rows'=>$rows,'totals'=>$totals,'rangeLabel'=>$rangeLabel,'departments'=>$repo->departments(),'employees'=>$employees,'detailed'=>$detailed]);
     }
 }

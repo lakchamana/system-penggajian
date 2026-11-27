@@ -128,7 +128,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await page.goto(base + '/laporan?type=slip_karyawan&bulan=1&tahun=2099&view=1');
     await expect(page.getByRole('button', { name: 'Cetak / Simpan PDF', exact: true })).toHaveCount(0);
     expect(errors).toEqual([]);
-    console.log('PASS: CRUD Master, tujuh laporan, kedua slip dan batch A4 portrait; pratinjau kembali ke tampilan layar; pintasan slip, nominal, petugas, jam WIB, data kosong dan mobile.');
+    console.log('PASS: CRUD Master, tujuh laporan, kedua slip dan batch A4 landscape; pratinjau kembali ke tampilan layar; pintasan slip, nominal, petugas, jam WIB, data kosong dan mobile.');
   } finally {
     await browser?.close();
     if (server) { server.kill();if (server.exitCode === null) await new Promise(resolve => server.once('exit', resolve)); }

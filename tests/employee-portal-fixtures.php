@@ -42,6 +42,50 @@ try {
             $db->exec("CREATE TRIGGER qa_fail_account_audit BEFORE INSERT ON audit_log FOR EACH ROW BEGIN IF NEW.action='create_employee_account' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Synthetic account audit failure'; END IF; END");break;
         case 'restore_account_audit':$db->exec('DROP TRIGGER qa_fail_account_audit');break;
         case 'invalidate_admin':$db->exec("UPDATE app_users SET session_version=session_version+1 WHERE username='qa_employee_admin'");break;
+        case 'officers':
+            $db->exec("INSERT INTO app_users(username,name,password_hash,role) VALUES('qa_payslip_admin','Admin QA Kedua','unused','superadmin')");
+            $second=(int)$db->lastInsertId();
+            $first=(int)$db->query("SELECT id FROM app_users WHERE username='qa_employee_admin'")->fetchColumn();
+            $existing=(int)$db->query("SELECT id FROM penghasilan WHERE nip='DUMMY001' AND bulan='10' AND tahun='2026'")->fetchColumn();
+            if(!$existing)throw new RuntimeException('Slip historis uji tidak ditemukan.');
+            $resolver=new App\Services\PayslipOfficers($db);
+            $requireName=static function(int $id,string $expected)use($resolver):void{
+                if(($resolver->forRows([['id'=>$id]])[$id]??null)!==$expected)throw new RuntimeException('Nama petugas tidak sesuai: '.$expected);
+            };
+            foreach(['qa_payslip_admin'=>'Admin QA Kedua','DUMMY001'=>'QA Superadmin','missing'=>'QA Superadmin',''=>'QA Superadmin'] as $username=>$name){
+                $_ENV['PAYSLIP_ADMIN_USERNAME']=$username;
+                $requireName($existing,$name);
+            }
+            $oldAudit=$db->prepare("INSERT INTO audit_log(user_id,action,entity,record_key) VALUES(?,'create','penghasilan',?)");
+            $oldAudit->execute([$second,(string)$existing]);
+            $oldAuditId=$db->lastInsertId();
+            $requireName($existing,'Admin QA Kedua');
+            $db->prepare('DELETE FROM audit_log WHERE id=?')->execute([$oldAuditId]);
+
+            $db->exec("UPDATE karyawan SET t_jabatan=0,t_harian=30000,t_lembur=25000 WHERE nip='DUMMY001'");
+            App\Services\ConsumptionPolicy::save($db,['rate'=>'0','departments'=>[]]);
+            $input=['nip'=>'DUMMY001','bagian'=>'DMY','bulan'=>'5','tahun'=>'2027','hefektif'=>'22','hmasuk'=>'22'];
+            $workflow=new App\Services\PayrollWorkflow();
+            $_SESSION=['user'=>['id'=>$first,'name'=>'QA Superadmin','role'=>'superadmin']];
+            $id=$workflow->save($input)['saved'];
+            if(!$id)throw new RuntimeException('Pembuatan slip uji gagal.');
+            $requireName($id,'QA Superadmin');
+            $_SESSION['user']=['id'=>$second,'name'=>'Admin QA Kedua','role'=>'superadmin'];
+            $input+=['id'=>$id];
+            $workflow->save($input);
+            $requireName($id,'QA Superadmin');
+            $input['hmasuk']='21';$input['hijin']='1';
+            $preview=$workflow->preview($input);
+            $saved=$workflow->save($input+['confirmation_token'=>$preview['confirmation_token'],'warnings_accepted'=>'1']);
+            if($saved['saved']!==$id)throw new RuntimeException('Perubahan slip uji gagal.');
+            $requireName($id,'Admin QA Kedua');
+            $db->exec("UPDATE app_users SET name='Admin QA Setelah Ganti Nama' WHERE username='qa_payslip_admin'");
+            $requireName($id,'Admin QA Kedua');
+            $db->exec("UPDATE app_users SET is_active=0 WHERE role='superadmin'");
+            if($resolver->forRows([['id'=>$existing]])!==null)throw new RuntimeException('Slip tanpa petugas seharusnya belum tersedia.');
+            $requireName($id,'Admin QA Kedua');
+            $db->exec("UPDATE app_users SET is_active=1 WHERE role='superadmin'");
+            echo json_encode(['name'=>'Admin QA Kedua','fallback'=>'Admin QA Setelah Ganti Nama'],JSON_THROW_ON_ERROR);break;
         case 'extremes':
             $numbers=array_fill_keys(array_keys(App\Domain\PayrollFields::numeric()),'0');
             foreach(App\Domain\PayrollFields::INCOME as $field=>$label)$numbers[$field]='12345678901234567';

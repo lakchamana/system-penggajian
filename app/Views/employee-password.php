@@ -4,7 +4,7 @@
 <section class="surface"><div class="panel-header"><div><h2>Password akun</h2><p>Gunakan 8–72 karakter yang berbeda dari password awal.</p></div><span class="panel-icon"><?=icon('lock')?></span></div>
 <form class="panel-body" action="<?=e(url('karyawan/ubah-password'))?>" method="post"><?=csrf_field()?>
 <?php foreach([['current_password','Kata sandi saat ini','current-password'],['new_password','Kata sandi baru','new-password'],['password_confirmation','Konfirmasi kata sandi baru','new-password']] as [$field,$label,$autocomplete]):?>
-<div class="mb-4"><label class="form-label" for="employee-<?=e($field)?>"><?=e($label)?></label><div class="password-input"><input class="form-control" id="employee-<?=e($field)?>" name="<?=e($field)?>" type="password" required <?=$field==='current_password'?'':'minlength="8" maxlength="72"'?> autocomplete="<?=e($autocomplete)?>"><button type="button" data-password-toggle="employee-<?=e($field)?>" aria-label="Tampilkan kata sandi">Lihat</button></div></div>
+<div class="mb-4"><label class="form-label" for="employee-<?=e($field)?>"><?=e($label)?></label><div class="password-input"><input class="form-control" id="employee-<?=e($field)?>" name="<?=e($field)?>" type="password" required <?=$field==='current_password'?'':'minlength="8" maxlength="72"'?> autocomplete="<?=e($autocomplete)?>"><?=password_toggle('employee-'.$field)?></div></div>
 <?php endforeach;?>
 <button class="btn btn-primary employee-save" type="submit"><?=icon('save')?> Simpan Password Baru</button>
 </form></section>

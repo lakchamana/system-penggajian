@@ -1,4 +1,4 @@
-@page{size:A4 portrait;margin:12mm}
+@page{size:A4 landscape;margin:12mm}
 .slips-document{overflow-x:auto}
 .legacy-slip.slip{width:194mm;max-width:none;box-sizing:border-box;margin:0 auto 6mm;padding:4mm 0 3mm;background:#fff;border:1px solid #bbb;border-radius:0;color:#000;font:10pt/1.2 "Times New Roman",Times,serif}
 .legacy-slip-body{width:158mm;margin-left:25mm}
@@ -35,9 +35,10 @@
 @media print{
  body{margin:0;padding:0}
  .slips-document{overflow:visible;margin:0}
- .legacy-slip.slip{width:186mm;margin:0 auto;padding:4mm 0 2mm;border:0;break-inside:avoid;page-break-inside:avoid;break-after:page;page-break-after:always}
+ .legacy-slip.slip{width:245mm;margin:0 auto;padding:4mm 0 2mm;border:0;font-size:11pt;break-inside:avoid;page-break-inside:avoid;break-after:page;page-break-after:always}
  .legacy-slip.slip:last-child{break-after:auto;page-break-after:auto}
- .legacy-slip-body{margin-left:21mm}
+ .legacy-slip-body{width:100%;margin:0}
+ .legacy-slip-title{font-size:13pt}
  .legacy-slip-period>span{display:inline}
  .legacy-slip-period>span:nth-child(2){margin-right:1mm}
  .legacy-slip-period>span:last-child{margin-left:6mm}

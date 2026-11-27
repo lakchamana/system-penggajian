@@ -58,7 +58,17 @@ document.querySelectorAll('[data-sidebar-toggle]').forEach(button=>button.addEve
 document.querySelectorAll('[data-sidebar-close]').forEach(button=>button.addEventListener('click',()=>{document.body.classList.remove('sidebar-open');document.querySelector('[data-sidebar-toggle]')?.setAttribute('aria-expanded','false');}));
 document.addEventListener('keydown',event=>{if(event.key==='Escape')document.querySelector('[data-sidebar-close]')?.click();});
 document.querySelectorAll('[data-auto-submit]').forEach(input=>input.addEventListener('change',()=>input.form.requestSubmit()));
-document.querySelectorAll('[data-password-toggle]').forEach(button=>button.addEventListener('click',()=>{const input=document.getElementById(button.dataset.passwordToggle);input.type=input.type==='password'?'text':'password';button.textContent=input.type==='password'?'Lihat':'Sembunyikan';button.setAttribute('aria-label',input.type==='password'?'Tampilkan kata sandi':'Sembunyikan kata sandi');}));
+document.querySelectorAll('[data-password-toggle]').forEach(button=>{
+ const input=document.getElementById(button.dataset.passwordToggle);
+ if(!input)return;
+ button.hidden=false;
+ button.addEventListener('click',()=>{
+  const visible=input.type==='password';
+  input.type=visible?'text':'password';
+  button.toggleAttribute('data-password-visible',visible);
+  button.setAttribute('aria-label',visible?'Sembunyikan kata sandi':'Tampilkan kata sandi');
+ });
+});
 const consumptionSearch=document.querySelector('[data-consumption-search]');
 if(consumptionSearch){
  const form=consumptionSearch.closest('form');

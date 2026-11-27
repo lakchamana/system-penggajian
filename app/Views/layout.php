@@ -3,7 +3,7 @@ $currentPath=app_request_path();
 $isEmployee=($_SESSION['user']['role']??'superadmin')==='karyawan';
 $portal = $isEmployee ? App\Core\Portal::Employee : App\Core\Portal::Admin;
 $isEmployeeSlip=$isEmployee && $currentPath==='/karyawan/slip';
-$isPortraitSlipReport=$currentPath==='/laporan' && ($isSlip??false);
+$isSlipReport=$currentPath==='/laporan' && ($isSlip??false);
 $masterLinks=[
  'bagian'=>'Data Bagian',
  'tunj_konsumsi'=>'Data Konsumsi',
@@ -44,7 +44,7 @@ $navGroups=[
 ];
 $flashMessages=$_SESSION['flash']??[];unset($_SESSION['flash']);
 ?>
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="app-base-path" content="<?=e(app_base_path())?>"><meta name="csrf-token" content="<?=e(csrf_token())?>"><meta name="theme-color" content="#0B6B43"><title><?=e($title??'Penggajian')?> · Mutiara Hikmah</title><link rel="icon" type="image/svg+xml" href="<?=e(url('public/assets/brand.svg'))?>"><link rel="stylesheet" href="<?=e(url('public/assets/vendor/bootstrap.min.css'))?>"><link rel="stylesheet" href="<?=e(url('public/assets/app.css',['v'=>(string)filemtime(BASE_PATH.'/public/assets/app.css')]))?>"><?php if($isEmployee || $currentPath==='/akun-karyawan'):?><link rel="stylesheet" href="<?=e(url('public/assets/employee.css',['v'=>(string)filemtime(BASE_PATH.'/public/assets/employee.css')]))?>"><?php endif;?><?php if($isEmployeeSlip || $isPortraitSlipReport):?><link rel="stylesheet" href="<?=e(url('public/assets/slip.css',['v'=>(string)filemtime(BASE_PATH.'/public/assets/slip.css')]))?>"><?php endif;?></head><body>
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="app-base-path" content="<?=e(app_base_path())?>"><meta name="csrf-token" content="<?=e(csrf_token())?>"><meta name="theme-color" content="#0B6B43"><title><?=e($title??'Penggajian')?> · Mutiara Hikmah</title><link rel="icon" type="image/svg+xml" href="<?=e(url('public/assets/brand.svg'))?>"><link rel="stylesheet" href="<?=e(url('public/assets/vendor/bootstrap.min.css'))?>"><link rel="stylesheet" href="<?=e(url('public/assets/app.css',['v'=>(string)filemtime(BASE_PATH.'/public/assets/app.css')]))?>"><?php if($isEmployee || $currentPath==='/akun-karyawan'):?><link rel="stylesheet" href="<?=e(url('public/assets/employee.css',['v'=>(string)filemtime(BASE_PATH.'/public/assets/employee.css')]))?>"><?php endif;?><?php if($isEmployeeSlip || $isSlipReport):?><link rel="stylesheet" href="<?=e(url('public/assets/slip.css',['v'=>(string)filemtime(BASE_PATH.'/public/assets/slip.css')]))?>"><?php endif;?></head><body>
 <a class="skip-link" href="#main-content">Lewati navigasi</a>
 <button class="sidebar-overlay" aria-label="Tutup navigasi" data-sidebar-close></button>
 <aside class="sidebar" id="sidebar" aria-label="Navigasi utama">

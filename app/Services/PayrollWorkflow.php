@@ -89,6 +89,7 @@ final class PayrollWorkflow
                 $statement->execute(array_values($record)); $id = (int)$db->lastInsertId();
             }
             $after = [...$record, '_calculation' => ['version' => $result['calculation_version'], 'snapshot' => $result['snapshot'], 'issues' => $result['issues'], 'acknowledged' => $valid && $accepted, 'before_revision' => $identity['before_revision']]];
+            if (($_SESSION['user']['role'] ?? null) === 'superadmin') $after['_officer_name'] = (string)$_SESSION['user']['name'];
             $statement = $db->prepare('INSERT INTO audit_log(user_id,action,entity,record_key,before_data,after_data) VALUES(?,?,?,?,?,?)');
             $statement->execute([$_SESSION['user']['id'] ?? null, $before === null ? 'create' : 'update', 'penghasilan', (string)$id,
                 $before === null ? null : json_encode($before, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),

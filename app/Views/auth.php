@@ -56,10 +56,10 @@ $submit = match ($mode) { 'setup' => 'Buat akun pengelola', 'forgot' => 'Kirim t
             <?php endif;?>
             <?php if($mode!=='forgot'):?>
                 <?php if($mode==='reset'):?><input type="hidden" name="token" value="<?=e($token)?>"><?php endif;?>
-                <div class="mb-4"><label class="form-label" for="password"><?=$mode==='reset'?'Kata sandi baru':'Kata sandi'?></label><div class="password-input"><input class="form-control" type="password" id="password" name="password" required <?=$mode!=='login'?'minlength="12" maxlength="72"':''?> autocomplete="<?=$mode==='login'?'current-password':'new-password'?>" placeholder="<?=$mode==='login'?'Masukkan kata sandi':'Minimal 12 karakter'?>"><button type="button" data-password-toggle="password" aria-label="Tampilkan kata sandi">Lihat</button></div></div>
+                <div class="mb-4"><label class="form-label" for="password"><?=$mode==='reset'?'Kata sandi baru':'Kata sandi'?></label><div class="password-input"><input class="form-control" type="password" id="password" name="password" required <?=$mode!=='login'?'minlength="12" maxlength="72"':''?> autocomplete="<?=$mode==='login'?'current-password':'new-password'?>" placeholder="<?=$mode==='login'?'Masukkan kata sandi':'Minimal 12 karakter'?>"><?=password_toggle('password')?></div></div>
             <?php endif;?>
             <?php if($setup || $mode==='reset'):?>
-                <div class="mb-4"><label class="form-label" for="confirmation">Konfirmasi kata sandi</label><input class="form-control" type="password" id="confirmation" name="password_confirmation" required minlength="12" maxlength="72" autocomplete="new-password"></div>
+                <div class="mb-4"><label class="form-label" for="confirmation">Konfirmasi kata sandi</label><div class="password-input"><input class="form-control" type="password" id="confirmation" name="password_confirmation" required minlength="12" maxlength="72" autocomplete="new-password"><?=password_toggle('confirmation')?></div></div>
             <?php endif;?>
             <button class="btn btn-primary w-100 auth-submit" type="submit"><?=e($submit)?> <?=icon('arrow-right')?></button>
         </form>

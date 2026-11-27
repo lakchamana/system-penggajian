@@ -71,8 +71,15 @@ function icon(string $name, string $class = ''): string {
         'clock'=>'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
         'leaf'=>'<path d="M20 3c0 0 2 12-5 16a8 8 0 0 1-10-2C0 9 11 4 20 3Z"/><path d="M4 21 16 8"/>',
         'lock'=>'<rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/>',
+        'eye'=>'<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/>',
+        'eye-off'=>'<path d="M3 3l18 18M10 6.2c.6-.1 1.3-.2 2-.2 6.5 0 10 6 10 6a15 15 0 0 1-3.1 3.4M6.4 7.9C3.5 9.6 2 12 2 12s3.5 6 10 6c1.3 0 2.4-.2 3.5-.6"/>',
         'save'=>'<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12l4 4v12a2 2 0 0 1-2 2Z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/>',
         'database'=>'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/>',
     ];
     return '<svg class="icon ' . e($class) . '" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ($paths[$name] ?? $paths['grid']) . '</svg>';
+}
+function password_toggle(string $inputId): string {
+    $id = e($inputId);
+    return '<button type="button" data-password-toggle="'.$id.'" aria-controls="'.$id.'" aria-label="Tampilkan kata sandi" hidden>'
+        .icon('eye', 'password-eye-show').icon('eye-off', 'password-eye-hide').'</button>';
 }

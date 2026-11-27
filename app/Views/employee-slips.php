@@ -17,7 +17,7 @@
 <?php else:?>
 <section class="employee-slip-placeholder no-print" aria-label="Slip belum tersedia">
  <div class="employee-skeleton-heading" aria-hidden="true"><span></span><span></span></div>
- <p role="status"><?= $error?'Pilih bulan dan tahun yang valid.':'Slip gaji '.e(month_name($month)).' '.e($year).' belum tersedia.' ?></p>
+ <p role="status"><?= $officers===null?'Slip gaji belum dapat ditampilkan.':($error?'Pilih bulan dan tahun yang valid.':'Slip gaji '.e(month_name($month)).' '.e($year).' belum tersedia.') ?></p>
  <div class="employee-skeleton-lines" aria-hidden="true"><?php for($i=0;$i<8;$i++):?><div><span></span><span></span></div><?php endfor;?></div>
 </section>
 <?php endif;?>

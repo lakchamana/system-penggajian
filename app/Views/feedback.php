@@ -6,7 +6,7 @@ elseif(!empty($error) && empty($feedbackErrorInline))$feedbackEvents[]=['severit
 elseif(!empty($errorMessage))$feedbackEvents[]=['severity'=>'error','title'=>'Permintaan belum berhasil','message'=>$errorMessage];
 ?>
 <div class="modal feedback-modal" id="feedback-modal" tabindex="-1" aria-labelledby="feedback-title" aria-describedby="feedback-message" aria-hidden="true">
- <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+ <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
   <div class="modal-header border-0 pb-0"><span class="feedback-symbol" data-feedback-symbol><?=icon('info')?></span><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup pemberitahuan"></button></div>
   <div class="modal-body"><h2 class="modal-title mb-3" id="feedback-title">Pemberitahuan</h2><p class="feedback-message mb-0" id="feedback-message"></p><ul class="feedback-issues mt-3 mb-0" data-feedback-issues hidden></ul></div>
   <div class="modal-footer border-0 pt-0"><button type="button" class="btn btn-light" id="feedback-cancel" data-bs-dismiss="modal" hidden>Kembali Periksa</button><button type="button" class="btn btn-primary" id="feedback-accept">Mengerti</button></div>

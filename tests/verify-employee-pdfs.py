@@ -5,15 +5,15 @@ from pathlib import Path
 import pymupdf as fitz
 
 root = Path(__file__).resolve().parents[1] / "storage/qa/employee-portal"
-expected = json.loads((root / "portrait-expected.json").read_text(encoding="utf-8"))
+expected = json.loads((root / "slip-expected.json").read_text(encoding="utf-8"))
 reference = fitz.open(root / "admin-reference-slip.pdf")
 for filename in ["employee-slip-a4.pdf", "employee-slip-a4-long.pdf", "employee-slip-download.pdf", "employee-slip-download-long.pdf"]:
     document = fitz.open(root / filename)
     assert len(document) == 1, f"{filename}: expected one page, got {len(document)}"
     page = document[0]
-    assert abs(page.rect.width - 595.28) < 3 and abs(page.rect.height - 841.89) < 3, page.rect
+    assert abs(page.rect.width - 841.89) < 3 and abs(page.rect.height - 595.28) < 3, page.rect
     text = page.get_text()
-    for label in ["DUMMY001", "Accounting", "Penerima", "Gaji Bersih", "Penghasilan", "Potongan", "Jumlah Hari Efektif"]:
+    for label in ["DUMMY001", "Accounting", "QA Superadmin", "Penerima", "Gaji Bersih", "Penghasilan", "Potongan", "Jumlah Hari Efektif"]:
         assert label in text, (filename, label)
     for excluded in ["Periode terbaru", "Ubah Password Awal", "Cetak / Simpan PDF", "Slip Gaji Saya", "Ruang kerja", "belum tersedia"]:
         assert excluded not in text, (filename, excluded)
@@ -50,4 +50,10 @@ for filename in ["employee-slip-a4.pdf", "employee-slip-a4-long.pdf", "employee-
         assert word[0] >= 30 and word[2] <= page.rect.width - 30, (filename, word)
         assert word[1] >= 30 and word[3] <= page.rect.height - 30, (filename, word)
     page.get_pixmap(matrix=fitz.Matrix(1.2, 1.2)).save(root / filename.replace(".pdf", "-render.png"))
-    print(f"PASS: {filename}; one A4 portrait page; complete identities, amounts, and margins.")
+    print(f"PASS: {filename}; one A4 landscape page; complete identities, amounts, and margins.")
+
+with fitz.open(root / "employee-slip-download-signed.pdf") as document:
+    assert len(document) == 1
+    page = document[0]
+    assert abs(page.rect.width - 841.89) < 3 and abs(page.rect.height - 595.28) < 3
+    assert "Admin QA Kedua" in page.get_text()

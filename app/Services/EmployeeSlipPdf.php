@@ -6,7 +6,7 @@ use App\Domain\PrintLayout;
 use Dompdf\{Dompdf,Options};
 
 final class EmployeeSlipPdf {
-    public function render(array $rows): string {
+    public function render(array $rows, array $officers): string {
         $print=PrintLayout::metadata('');
         ob_start();
         try {
@@ -21,7 +21,7 @@ final class EmployeeSlipPdf {
         $options->setDefaultMediaType('print');
         $options->setChroot(BASE_PATH.'/public/assets');
         $pdf=new Dompdf($options);
-        $pdf->setPaper('A4','portrait');
+        $pdf->setPaper('A4','landscape');
         $pdf->loadHtml('<!doctype html><html lang="id"><head><meta charset="utf-8"><style>'.$css.'</style></head><body>'.$document.'</body></html>','UTF-8');
         $pdf->render();
         return $pdf->output();
