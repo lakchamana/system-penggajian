@@ -38,6 +38,19 @@ final class EmployeeAccounts {
         }
     }
 
+    /** Returns the previous status. The caller owns the transaction. */
+    public function setActive(int $id, bool $active): int {
+        $query = $this->db->prepare("SELECT is_active FROM app_users WHERE id=? AND role='karyawan' FOR UPDATE");
+        $query->execute([$id]);
+        $previous = $query->fetchColumn();
+        if ($previous === false) throw new InvalidArgumentException('Akun karyawan tidak ditemukan.');
+
+        $this->db->prepare('UPDATE app_users SET is_active=?,session_version=session_version+1 WHERE id=?')
+            ->execute([(int)$active,$id]);
+        $this->db->prepare('DELETE FROM password_reset_tokens WHERE user_id=?')->execute([$id]);
+        return (int)$previous;
+    }
+
     public function changePassword(int $id, int $sessionVersion, string $current, string $password, string $confirmation): int {
         if (strlen($password)<8 || strlen($password)>72 || str_contains($password,"\0")) throw new InvalidArgumentException('Gunakan kata sandi baru sepanjang 8–72 karakter.');
         if ($password !== $confirmation) throw new InvalidArgumentException('Konfirmasi kata sandi baru belum sama.');

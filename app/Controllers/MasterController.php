@@ -4,6 +4,7 @@ namespace App\Controllers;
 use App\Core\{Controller,Database};
 use App\Domain\MasterModules;
 use App\Services\{ConsumptionPolicy,EmployeeAccounts,PayrollRepository};
+use PDO;
 final class MasterController extends Controller {
     public function index(string $module): void {
         $meta=MasterModules::get($module);$table=$meta['table'];$db=Database::connection();$error=null;$edit=null;
@@ -19,11 +20,17 @@ final class MasterController extends Controller {
                             throw new \InvalidArgumentException('Bagian ini masih menerima tunjangan konsumsi. Hapus pilihannya di Data Konsumsi dulu.');
                         }
                         foreach(['karyawan','tunj_harian','tunj_konsumsi','tunj_lembur','tunj_infal','tunj_overtime'] as $t){$q=$db->prepare("SELECT COUNT(*) FROM `$t` WHERE kd_bagian=?");$q->execute([$before['kd_bagian']]);if($q->fetchColumn())throw new \InvalidArgumentException('Bagian masih digunakan. Perbarui data terkait sebelum menghapus.');}
-                    } elseif($module==='karyawan') {
-                        $q=$db->prepare('SELECT id FROM app_users WHERE employee_id=?');$q->execute([$id]);if($q->fetchColumn())throw new \InvalidArgumentException('Karyawan masih terhubung ke akun. Nonaktifkan akses akun; riwayat karyawan tetap disimpan.');
-                        foreach(['penghasilan','tunj_jam','p_anak','p_bjbs','p_bank','p_lunak','p_lain','tabungan'] as $t){$q=$db->prepare("SELECT COUNT(*) FROM `$t` WHERE nip=?");$q->execute([$before['nip']]);if($q->fetchColumn())throw new \InvalidArgumentException('Karyawan masih memiliki transaksi atau komponen gaji. Data tidak dihapus.');}
                     }
-                    $db->prepare("DELETE FROM `$table` WHERE id=?")->execute([$id]);$this->audit('delete',$module,(string)$id,$before);$db->commit();flash('success','Data berhasil dihapus.');redirect('/master/'.$module);
+                    if($module==='karyawan'){
+                        [$type,$message]=$this->deleteEmployee($db,$before);
+                    }else{
+                        $db->prepare("DELETE FROM `$table` WHERE id=?")->execute([$id]);
+                        $this->audit('delete',$module,(string)$id,$before);
+                        [$type,$message]=['success','Data berhasil dihapus.'];
+                    }
+                    $db->commit();
+                    flash($type,$message,showModal:$module!=='karyawan');
+                    redirect('/master/'.$module);
                 }
                 $data=[];
                 foreach($meta['fields'] as $field=>$label) {
@@ -33,7 +40,7 @@ final class MasterController extends Controller {
                     $data[$field]=$v;
                 }
                 if($module!=='bagian' && isset($data['kd_bagian'])) {$q=$db->prepare('SELECT COUNT(*) FROM bagian WHERE kd_bagian=?');$q->execute([$data['kd_bagian']]);if(!$q->fetchColumn())throw new \InvalidArgumentException('Bagian tidak ditemukan.');}
-                if($module!=='karyawan' && isset($data['nip'])) {$q=$db->prepare('SELECT COUNT(*) FROM karyawan WHERE nip=?');$q->execute([$data['nip']]);if(!$q->fetchColumn())throw new \InvalidArgumentException('Karyawan tidak ditemukan.');}
+                if($module!=='karyawan' && isset($data['nip'])) {$q=$db->prepare('SELECT id FROM karyawan WHERE nip=? FOR SHARE');$q->execute([$data['nip']]);if($q->fetchColumn()===false)throw new \InvalidArgumentException('Karyawan tidak ditemukan.');}
                 $columns=array_keys($meta['fields']);$set=implode(',',array_map(static fn($f)=>"`$f`=?",$columns));$cols=implode('`,`',$columns);$marks=implode(',',array_fill(0,count($columns),'?'));
                 if($id){$before=$this->find($meta,$id);if(!$before)throw new \InvalidArgumentException('Data tidak ditemukan.');if($before[$meta['key']]!==$data[$meta['key']])throw new \InvalidArgumentException('Identitas data tidak dapat diganti saat mengubah data.');$q=$db->prepare("UPDATE `$table` SET $set WHERE id=?");$q->execute([...array_values($data),$id]);}
                 else {$before=null;$q=$db->prepare("INSERT INTO `$table` (`$cols`) VALUES($marks)");$q->execute(array_values($data));$id=(int)$db->lastInsertId();}
@@ -46,7 +53,7 @@ final class MasterController extends Controller {
                 flash('success',$createdAccount?'Karyawan dan akun sudah dibuat. Lihat kata sandi awal di menu Akun Karyawan.':'Data berhasil disimpan.');redirect('/master/'.$module);
             } catch(\Throwable $e){
                 if($db->inTransaction())$db->rollBack();
-                if($e instanceof \PDOException)$error=$e->getCode()==='23000'?'Kode atau NIP sudah digunakan pada modul ini.':'Data belum berhasil disimpan. Periksa isian lalu coba kembali.';
+                if($e instanceof \PDOException)$error=$action==='delete'?'Data belum berhasil dihapus. Silakan coba lagi.':($e->getCode()==='23000'?'Kode atau NIP sudah digunakan pada modul ini.':'Data belum berhasil disimpan. Periksa isian lalu coba kembali.');
                 elseif($e instanceof \InvalidArgumentException)$error=$e->getMessage();
                 elseif ($e instanceof \RuntimeException && $module === 'karyawan' && $submittedId === 0 && $action === 'save') {
                     error_log(sprintf('Pembuatan akun karyawan gagal di %s:%d. Periksa konfigurasi kata sandi dan enkripsi portal.', basename($e->getFile()), $e->getLine()));
@@ -54,7 +61,7 @@ final class MasterController extends Controller {
                     $error = 'Karyawan belum tersimpan. Hubungi pengelola aplikasi.';
                 }
                 else throw $e;
-                $edit=[...$_POST,'id'=>$submittedId];
+                if($action!=='delete')$edit=[...$_POST,'id'=>$submittedId];
             }
         }
         $editId=filter_var($_GET['edit']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);if(!$edit && $editId)$edit=$this->find($meta,$editId);
@@ -73,8 +80,48 @@ final class MasterController extends Controller {
             $suggestionDepartment=",$employeeAlias.kd_bagian,$departmentAlias.nama_bagian";
         }
         $searchOptions=$db->query("SELECT m.`{$meta['key']}` AS code,$suggestionName AS name $suggestionDepartment FROM `$table` m $suggestionJoin ORDER BY $suggestionName,m.`{$meta['key']}`")->fetchAll();
-        $this->view('master',['title'=>$meta['title'],'section'=>ucfirst($meta['group']),'module'=>$module,'meta'=>$meta,'rows'=>$q->fetchAll(),'total'=>$total,'page'=>$page,'search'=>$search,'edit'=>$edit,'error'=>$error,'searchOptions'=>$searchOptions,'showForm'=>$edit || isset($_GET['new']) || $error,'departments'=>$db->query('SELECT kd_bagian,nama_bagian FROM bagian ORDER BY kd_bagian')->fetchAll(),'employees'=>(new PayrollRepository())->employeeOptions()]);
+        $this->view('master',['title'=>$meta['title'],'section'=>ucfirst($meta['group']),'module'=>$module,'meta'=>$meta,'rows'=>$q->fetchAll(),'total'=>$total,'page'=>$page,'search'=>$search,'edit'=>$edit,'error'=>$error,'searchOptions'=>$searchOptions,'showForm'=>$edit || isset($_GET['new']),'departments'=>$db->query('SELECT kd_bagian,nama_bagian FROM bagian ORDER BY kd_bagian')->fetchAll(),'employees'=>(new PayrollRepository())->employeeOptions()]);
     }
+
+    /** @return array{string, string} Flash type and message. */
+    private function deleteEmployee(PDO $db, array $employee): array
+    {
+        $id = (int)$employee['id'];
+        $query = $db->prepare('SELECT id,role,is_active FROM app_users WHERE employee_id=? FOR UPDATE');
+        $query->execute([$id]);
+        $account = $query->fetch();
+        if ($account && $account['role'] !== 'karyawan') {
+            throw new \InvalidArgumentException('Data pegawai terhubung ke akun pengelola. Hubungi pengelola aplikasi.');
+        }
+
+        // A payroll or component writer must lock this employee before inserting a reference.
+        foreach (['penghasilan','tunj_jam','p_anak','p_bjbs','p_bank','p_lunak','p_lain','tabungan'] as $table) {
+            $query = $db->prepare("SELECT 1 FROM `$table` WHERE nip=? LIMIT 1 FOR SHARE");
+            $query->execute([$employee['nip']]);
+            if ($query->fetchColumn() === false) continue;
+
+            $reason = 'Data karyawan dipertahankan karena memiliki transaksi atau komponen gaji.';
+            if (!$account) return ['warning', $reason.' Karyawan ini belum memiliki akun.'];
+            if (!(int)$account['is_active']) return ['warning', $reason.' Akun sudah nonaktif.'];
+
+            $accountId = (int)$account['id'];
+            $previous = (new EmployeeAccounts($db))->setActive($accountId,false);
+            $this->audit('employee_account_status','app_users',(string)$accountId,
+                ['is_active'=>$previous],['is_active'=>0,'reason'=>'employee_has_payroll_data']);
+            return ['success', $reason.' Akses akun telah dinonaktifkan.'];
+        }
+
+        if ($account) {
+            $db->prepare("DELETE FROM app_users WHERE id=? AND employee_id=? AND role='karyawan'")
+                ->execute([$account['id'],$id]);
+            $this->audit('delete_employee_account','app_users',(string)$account['id'],
+                ['employee_id'=>$id,'is_active'=>(int)$account['is_active']]);
+        }
+        $db->prepare('DELETE FROM karyawan WHERE id=?')->execute([$id]);
+        $this->audit('delete','karyawan',(string)$id,$employee);
+        return ['success', $account ? 'Data karyawan dan akun berhasil dihapus.' : 'Data karyawan berhasil dihapus.'];
+    }
+
     public function consumption(): void
     {
         $db = Database::connection();

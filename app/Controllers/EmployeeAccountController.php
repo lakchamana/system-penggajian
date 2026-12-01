@@ -19,11 +19,8 @@ final class EmployeeAccountController extends Controller {
                 } elseif(($_POST['action']??'')==='set_active') {
                     $id=PayrollWorkflow::id($_POST['id']??'');$active=$_POST['is_active']??'';
                     if(!in_array($active,['0','1'],true))throw new \InvalidArgumentException('Status akun tidak valid.');
-                    $q=$db->prepare("SELECT id,is_active FROM app_users WHERE id=? AND role='karyawan' FOR UPDATE");$q->execute([$id]);$account=$q->fetch();
-                    if(!$account)throw new \InvalidArgumentException('Akun karyawan tidak ditemukan.');
-                    $db->prepare('UPDATE app_users SET is_active=?,session_version=session_version+1 WHERE id=?')->execute([(int)$active,$id]);
-                    $db->prepare('DELETE FROM password_reset_tokens WHERE user_id=?')->execute([$id]);
-                    $this->audit('employee_account_status','app_users',(string)$id,['is_active'=>(int)$account['is_active']],['is_active'=>(int)$active]);
+                    $previous=(new EmployeeAccounts($db))->setActive($id,$active==='1');
+                    $this->audit('employee_account_status','app_users',(string)$id,['is_active'=>$previous],['is_active'=>(int)$active]);
                     $message=$active==='1'?'Akun berhasil diaktifkan. Karyawan dapat masuk kembali.':'Akun dinonaktifkan. Semua sesi akun tersebut telah berakhir.';
                 } else {throw new \InvalidArgumentException('Tindakan tidak valid.');}
                 $db->commit();flash('success',$message);redirect('/akun-karyawan');

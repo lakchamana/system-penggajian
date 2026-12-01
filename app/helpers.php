@@ -33,7 +33,9 @@ function redirect(string $path): never {
 }
 function csrf_token(): string { return $_SESSION['csrf'] ??= bin2hex(random_bytes(32)); }
 function csrf_field(): string { return '<input type="hidden" name="_csrf" value="' . e(csrf_token()) . '">'; }
-function flash(string $type, string $message): void { $_SESSION['flash'][] = compact('type', 'message'); }
+function flash(string $type, string $message, bool $showModal = true): void {
+    $_SESSION['flash'][] = compact('type', 'message', 'showModal');
+}
 function money(mixed $value): string {
     $s = (string) ($value ?? '0'); $negative = str_starts_with($s, '-'); $s = ltrim($s, '-');
     [$whole] = explode('.', $s); $whole = preg_replace('/\B(?=(\d{3})+(?!\d))/', '.', $whole ?: '0');

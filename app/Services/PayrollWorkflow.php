@@ -126,7 +126,8 @@ final class PayrollWorkflow
         if ($before !== null && ($before['nip'] !== $request['nip'] || PayrollPeriod::value($before['bulan'], 'Bulan', 1, 12) !== $request['bulan'] || PayrollPeriod::value($before['tahun'], 'Tahun', 1900, 9999) !== $request['tahun'])) {
             throw new PayrollValidationException('NIP dan periode transaksi tersimpan tidak dapat diganti.', 'nip', 'immutable_transaction_identity');
         }
-        $statement = Database::connection()->prepare('SELECT k.nip,k.nama,k.kd_bagian,b.nama_bagian FROM karyawan k LEFT JOIN bagian b ON b.kd_bagian=k.kd_bagian WHERE k.nip=?');
+        $statement = Database::connection()->prepare('SELECT k.nip,k.nama,k.kd_bagian,b.nama_bagian FROM karyawan k LEFT JOIN bagian b ON b.kd_bagian=k.kd_bagian WHERE k.nip=?'
+            .($before === null && $forUpdate ? ' FOR SHARE' : ''));
         $statement->execute([$request['nip']]); $employee = $statement->fetch();
         if ($before === null) {
             if (!$employee) throw new PayrollValidationException('Karyawan tidak ditemukan pada master.', 'nip', 'employee_not_found');

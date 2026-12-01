@@ -1,6 +1,9 @@
 <?php
 $feedbackEvents=[];
-foreach(($flashMessages??[]) as $entry)$feedbackEvents[]=['severity'=>match($entry['type']){'success'=>'success','warning'=>'warning',default=>'error'},'title'=>$entry['type']==='success'?'Berhasil disimpan':'Periksa kembali','message'=>$entry['message']];
+foreach(($flashMessages??[]) as $entry){
+    if (!($entry['showModal']??true)) continue;
+    $feedbackEvents[]=['severity'=>match($entry['type']){'success'=>'success','warning'=>'warning',default=>'error'},'title'=>$entry['type']==='success'?'Berhasil disimpan':'Periksa kembali','message'=>$entry['message']];
+}
 if(!empty($feedback))$feedbackEvents[]=$feedback;
 elseif(!empty($error) && empty($feedbackErrorInline))$feedbackEvents[]=['severity'=>'error','title'=>'Data belum dapat diproses','message'=>$error];
 elseif(!empty($errorMessage))$feedbackEvents[]=['severity'=>'error','title'=>'Permintaan belum berhasil','message'=>$errorMessage];

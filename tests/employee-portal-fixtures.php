@@ -41,6 +41,68 @@ try {
         case 'fail_account_audit':
             $db->exec("CREATE TRIGGER qa_fail_account_audit BEFORE INSERT ON audit_log FOR EACH ROW BEGIN IF NEW.action='create_employee_account' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Synthetic account audit failure'; END IF; END");break;
         case 'restore_account_audit':$db->exec('DROP TRIGGER qa_fail_account_audit');break;
+        case 'fail_delete_audit':
+            $db->exec("CREATE TRIGGER qa_fail_delete_audit BEFORE INSERT ON audit_log FOR EACH ROW BEGIN
+                IF (NEW.action='delete' AND NEW.entity='karyawan')
+                    OR (NEW.action='employee_account_status' AND JSON_EXTRACT(NEW.after_data,'$.reason') IS NOT NULL)
+                THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Synthetic employee removal audit failure'; END IF;
+            END");
+            break;
+        case 'restore_delete_audit':$db->exec('DROP TRIGGER qa_fail_delete_audit');break;
+        case 'deletion_setup':
+        case 'deletion_state':
+        case 'deletion_lock':
+            $nip=$argv[3]??'';
+            if(!preg_match('/^QADEL[1-9]$/D',$nip))throw new RuntimeException('NIP penghapusan uji tidak valid.');
+            $query=static function(string $sql)use($db,$nip): PDOStatement {
+                $statement=$db->prepare($sql);
+                $statement->execute([$nip]);
+                return $statement;
+            };
+            $mode=$argv[4]??'';
+            if($command==='deletion_setup'){
+                switch($mode){
+                    case 'legacy':
+                        $query("INSERT INTO karyawan(nip,nama,kd_bagian) VALUES(?,'QA Pegawai Lama','DMY')");
+                        break;
+                    case 'payroll':
+                        $query("INSERT INTO penghasilan(nip,bulan,tahun,gapok,tpenghasilan,tbersih) VALUES(?,'09','2026',3250000,3250000,3250000)");
+                        break;
+                    case 'component':
+                        $query('INSERT INTO p_anak(nip,jumlah) VALUES(?,0)');
+                        break;
+                    case 'token':
+                        $query('INSERT INTO password_reset_tokens(user_id,token_hash,expires_at)
+                            SELECT id,SHA2(username,256),DATE_ADD(NOW(),INTERVAL 30 MINUTE) FROM app_users WHERE username=?');
+                        break;
+                    default:throw new RuntimeException('Persiapan hapus uji tidak dikenal.');
+                }
+            } elseif($command==='deletion_state'){
+                echo json_encode([
+                    'employee'=>$query('SELECT id,nip,nama FROM karyawan WHERE nip=?')->fetch(),
+                    'account'=>$query('SELECT id,is_active,session_version FROM app_users WHERE username=?')->fetch(),
+                    'tokens'=>(int)$db->query('SELECT COUNT(*) FROM password_reset_tokens')->fetchColumn(),
+                    'payroll'=>$query('SELECT * FROM penghasilan WHERE nip=?')->fetchAll(),
+                    'components'=>$query('SELECT * FROM p_anak WHERE nip=?')->fetchAll(),
+                    'audit'=>$db->query("SELECT action,entity,record_key,before_data,after_data FROM audit_log
+                        WHERE action IN ('delete','delete_employee_account','employee_account_status') ORDER BY id")->fetchAll(),
+                ],JSON_THROW_ON_ERROR);
+            } else {
+                $db->beginTransaction();
+                if($mode==='component'){
+                    $query('SELECT id FROM karyawan WHERE nip=? FOR SHARE')->fetchColumn();
+                    $query('INSERT INTO p_anak(nip,jumlah) VALUES(?,0)');
+                }elseif($mode==='delete'){
+                    $query('SELECT id FROM karyawan WHERE nip=? FOR UPDATE')->fetchColumn();
+                    $query("DELETE FROM app_users WHERE role='karyawan' AND username=?");
+                    $query('DELETE FROM karyawan WHERE nip=?');
+                }else throw new RuntimeException('Jenis kunci uji tidak dikenal.');
+                echo "ready\n";
+                fflush(STDOUT);
+                if(trim((string)fgets(STDIN))==='commit')$db->commit();
+                else $db->rollBack();
+            }
+            break;
         case 'invalidate_admin':$db->exec("UPDATE app_users SET session_version=session_version+1 WHERE username='qa_employee_admin'");break;
         case 'officers':
             $db->exec("INSERT INTO app_users(username,name,password_hash,role) VALUES('qa_payslip_admin','Admin QA Kedua','unused','superadmin')");

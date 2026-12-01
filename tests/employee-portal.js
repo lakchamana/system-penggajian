@@ -5,7 +5,7 @@ const {randomBytes,createHash}=require('node:crypto');
 const net=require('node:net'),path=require('node:path'),fs=require('node:fs');
 const root=path.resolve(__dirname,'..'),database='penggajian_employee_test_'+randomBytes(4).toString('hex');
 const php=process.env.PHP_PATH||'php';
-const fixture=command=>execFileSync(php,['tests/employee-portal-fixtures.php',database,command],{cwd:root,encoding:'utf8',windowsHide:true});
+const fixture=(command,...args)=>execFileSync(php,['tests/employee-portal-fixtures.php',database,command,...args],{cwd:root,encoding:'utf8',windowsHide:true});
 const initial='Mutiara@2026!',adminPassword='Qa!Portal-2026-Admin',output=path.join(root,'storage/qa/employee-portal');
 const personal=['Baru2026','Kedua888','Ketiga88'];
 async function freePort(){const server=net.createServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));const port=server.address().port;await new Promise(r=>server.close(r));return port;}
@@ -286,6 +286,8 @@ async function verifyLoginGates({start,extraServers,newPage,base,employeePasswor
   for(let i=0;i<6;i++)expect((await postReveal()).status()).toBe(200);
   fixture('corrupt');expect((await postReveal()).status()).toBe(503);fixture('restore');const revealed=await postReveal();expect(revealed.headers()['cache-control']).toContain('no-store');expect((await revealed.json()).password).toBe('Secret88');
   await require('./employee-onboarding')({admin,base,newPage,fixture,output,start,extraServers,freePort,ready,login,later,changePassword,closeFeedback,noOverflow,csrf});
+  const lockFixture=(nip,mode)=>spawn(php,['tests/employee-portal-fixtures.php',database,'deletion_lock',nip,mode],{cwd:root,windowsHide:true});
+  await require('./employee-deletion')({admin,base,newPage,fixture,lockFixture,login,later,closeFeedback,csrf,initial});
   const createdAccount=await admin.request.post(base+'/akun-karyawan',{headers:{'X-Requested-With':'XMLHttpRequest'},form:{_csrf:adminToken,action:'create',employee_id:state.new_employee_id}});expect(createdAccount.ok()).toBe(true);
   const leading=await newPage();await login(leading,base,'00042',initial);await expect(leading).toHaveURL(base+'/karyawan/slip');await later(leading);await expect(leading.locator('.employee-slip-placeholder')).toContainText('belum tersedia.');await expect(leading.locator('[data-print]')).toBeDisabled();
   const leadToken=await csrf(leading);await leading.request.post(base+'/karyawan/logout',{headers:{'X-Requested-With':'XMLHttpRequest'},form:{_csrf:leadToken}});await login(leading,base,'00042',initial);await expect(leading.locator('#feedback-title')).toHaveText('Ubah Password Awal');await leading.getByRole('button',{name:'Ubah Sekarang',exact:true}).click();await expect(leading).toHaveURL(base+'/karyawan/ubah-password');await changePassword(leading,initial,'Nol00042');await expect(leading).toHaveURL(base+'/karyawan/slip');await closeFeedback(leading);await expect(leading.locator('#feedback-modal')).toBeHidden();
