@@ -20,7 +20,7 @@ if (!$portal->allowsAddress((string)$adminIps, $_SERVER['REMOTE_ADDR'] ?? '')) {
     require __DIR__.'/app/Views/error.php';
     exit;
 }
-if ($path === '/' || $path === '/login') {
+if ($path === '/' || $path === '/login' || $path === '/karyawan') {
     if ($method === 'GET') redirect(Portal::Employee->loginPath());
     http_response_code(405);
     header('Allow: GET');

@@ -89,6 +89,19 @@ async function verifyLoginGates({start,extraServers,newPage,base,employeePasswor
  const rejected=await protectedServer('192.0.2.10');
  const malformed=await protectedServer('127.0.0.1, bukan-ip');
  const page=await newPage(390);
+ for(const origin of [base,allowed,rejected,malformed]){
+  for(const route of ['/karyawan','/karyawan/']){
+   const response=await page.request.get(origin+route,{maxRedirects:0});
+   expect(response.status(),origin+route).toBe(303);
+   expect(response.headers().location).toBe(new URL(origin).pathname.replace(/\/$/,'')+'/karyawan/login');
+   const post=await page.request.post(origin+route,{maxRedirects:0});
+   expect(post.status(),origin+route).toBe(405);
+   expect(post.headers().allow).toBe('GET');
+  }
+ }
+ await page.goto(base+'/karyawan/');
+ await expect(page).toHaveURL(base+'/karyawan/login');
+ await expect(page.getByRole('heading',{name:'Masuk Karyawan.'})).toBeVisible();
  await page.goto(base);
  await expect(page).toHaveURL(base+'/karyawan/login');
  await expect(page.getByRole('heading',{name:'Masuk Karyawan.'})).toBeVisible();

@@ -11,7 +11,7 @@ enum Portal: string
     public static function forPath(string $path): ?self
     {
         return match ($path) {
-            '/', '/login', '/karyawan/login', '/karyawan/logout',
+            '/', '/login', '/karyawan', '/karyawan/login', '/karyawan/logout',
             '/karyawan/slip', '/karyawan/slip/pdf', '/karyawan/slip/detail',
             '/karyawan/ubah-password' => self::Employee,
             '/admin', '/admin/login', '/admin/logout', '/admin/setup',
