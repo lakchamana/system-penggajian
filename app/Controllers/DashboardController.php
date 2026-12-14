@@ -34,10 +34,8 @@ final class DashboardController extends Controller {
         FROM scoped s LEFT JOIN bagian b ON b.kd_bagian=s.scope_code
         LEFT JOIN snapshot_names n ON n.scope_code=s.scope_code AND n.name_order=1
         GROUP BY s.scope_code ORDER BY code");$q->execute($params);$distribution=$q->fetchAll();
-        $employeeName=$repo::employeeNameSql();$departmentName=$repo::departmentNameSql();
-        $q=$db->prepare("SELECT p.id,p.nip,$employeeName AS nama,$departmentName AS nama_bagian,p.tpenghasilan,p.tpotongan,p.tbersih FROM penghasilan p LEFT JOIN karyawan k ON k.nip=p.nip LEFT JOIN bagian b ON b.kd_bagian=$departmentCode WHERE $where ORDER BY p.id DESC LIMIT 5");$q->execute($params);$recent=$q->fetchAll();
         $migration=$db->query('SELECT status,created_at FROM migration_runs ORDER BY id DESC LIMIT 1')->fetch();
-        $this->view('dashboard',['title'=>'Dashboard Penggajian','section'=>'Ringkasan','period'=>$period,'departments'=>$repo->departments(),'totals'=>$totals,'employeeCount'=>$employeeCount,'annual'=>$annual,'distribution'=>$distribution,'recent'=>$recent,'migration'=>$migration]);
+        $this->view('dashboard',['title'=>'Dashboard Penggajian','section'=>'Ringkasan','period'=>$period,'departments'=>$repo->departments(),'totals'=>$totals,'employeeCount'=>$employeeCount,'annual'=>$annual,'distribution'=>$distribution,'migration'=>$migration]);
     }
     public function migration(): void {
         $db=Database::connection();

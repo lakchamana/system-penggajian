@@ -40,9 +40,9 @@ module.exports=async function verifyLayout(page,base,fixture,output){
   }
  };
  await page.goto(base+'/admin');
- await expect(page.locator('.department-table th').nth(1)).toHaveCSS('text-align','center');
- await expect(page.locator('.department-table tbody td').nth(1)).toHaveCSS('text-align','center');
- await expect(page.locator('.department-table th').nth(2)).toHaveCSS('text-align','right');
+ await expect(page.getByRole('table')).toHaveCount(0);
+ await expect(page.getByRole('heading',{name:'Tren Penghasilan Bersih'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Distribusi Gaji per Bagian'})).toBeVisible();
  await page.goto(base+'/transaksi/form');
  const context=page.locator('.payroll-context');
  const fields=await context.locator('.context-field').evaluateAll(elements=>elements.map(element=>{const r=element.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width};}));
@@ -165,5 +165,5 @@ module.exports=async function verifyLayout(page,base,fixture,output){
   }
  }
  expect(writes,'Presentation and Reset must never submit a save/delete POST').toBe(0);page.off('request',record);await page.setViewportSize({width:1600,height:1000});
- console.log('PASS: centered dashboard column, transaction grid, editable years, seven report filters/Reset, payroll Reset, numeric year spinners, invalid/empty/cross-year states, keyboard, payroll dropdown bounds and five responsive widths; no save/delete POST.');
+ console.log('PASS: dashboard charts without tables, transaction grid, editable years, seven report filters/Reset, payroll Reset, numeric year spinners, invalid/empty/cross-year states, keyboard, payroll dropdown bounds and five responsive widths; no save/delete POST.');
 };
