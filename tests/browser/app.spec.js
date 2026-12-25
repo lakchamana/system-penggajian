@@ -234,12 +234,14 @@ test.describe.serial('Penggajian with restored source fixtures',()=>{
   await expect(page.locator('#report-employee-options [data-select-value="000000000000001"] .employee-option-name')).toHaveText('Karyawan <Uji>');await expect(page.locator('#report-employee-options [data-select-value="000000000000001"] .employee-option-nip')).toHaveText('NIP 000000000000001');
   await expect(page.locator('#report-employee-options [data-select-value="000000000000001"] .employee-option-department')).toHaveText('Bagian: Bagian pengujian');
   await expect(page.getByLabel('Karyawan',{exact:true})).toHaveValue('000000000000001');
-  await page.getByRole('button',{name:'Tampilkan',exact:true}).click();await expect(page.locator('.slip')).toBeVisible();await expect(page.locator('.slip-identity')).toContainText('000000000000001');
+  await page.getByRole('button',{name:'Tampilkan',exact:true}).click();
+  await page.getByRole('button',{name:/Lihat slip Karyawan <Uji>/}).click();
+  await expect(page.getByRole('dialog',{name:'Pratinjau slip'}).locator('.salary-slip-identity')).toContainText('000000000000001');
  });
  test('all seven reports, cross-year range, explicit coverage and printable details',async({page})=>{
   test.setTimeout(60000);
   const types=['slip_karyawan','slip_bagian','rekap_bagian','rekap_periode','rekap_periode_bagian','absensi','gapok'];
-  for(const type of types){await page.goto(`/laporan?type=${type}&bulan=9&tahun=2025&dari_bulan=12&dari_tahun=2024&sampai_bulan=2&sampai_tahun=2025&view=1`);await expect(page.getByRole('button',{name:'Cetak / Simpan PDF'})).toBeVisible();if(type.startsWith('slip'))await expect(page.locator('.slip').first()).toBeVisible();else await expect(page.locator('.report-table')).toBeVisible();}
+  for(const type of types){await page.goto(`/laporan?type=${type}&bulan=9&tahun=2025&dari_bulan=12&dari_tahun=2024&sampai_bulan=2&sampai_tahun=2025&view=1`);await expect(page.getByRole('button',{name:'Cetak / Simpan PDF'})).toBeVisible();if(type.startsWith('slip'))await expect(page.getByRole('table',{name:'Daftar slip gaji'})).toBeVisible();else await expect(page.locator('.report-table')).toBeVisible();}
   await page.goto('/laporan?type=rekap_periode&dari_bulan=12&dari_tahun=2025&sampai_bulan=1&sampai_tahun=2025&view=1');await expect(page.locator('.alert-danger')).toContainText('tidak boleh melewati');
   await page.goto('/laporan?type=rekap_bagian&bulan=9&tahun=2025&rincian=1&view=1');expect(await page.locator('.detailed-screen .report-table thead tr:last-child th').count()).toBe(35);await page.emulateMedia({media:'print'});await expect(page.locator('.sidebar')).toBeHidden();await page.pdf({path:'storage/qa/rekap-rinci.pdf',format:'A4',landscape:true,printBackground:true});
  });

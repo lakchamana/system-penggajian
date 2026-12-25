@@ -159,6 +159,11 @@ try {
             $columns=implode('`,`',array_keys($record));$marks=implode(',',array_fill(0,count($record),'?'));
             $db->prepare("INSERT INTO penghasilan(`$columns`) VALUES($marks)")->execute(array_values($record));
             echo json_encode(['id'=>(int)$db->lastInsertId(),'name'=>$name,'department'=>$department,'numbers'=>$numbers],JSON_THROW_ON_ERROR);break;
+        case 'batch-slip':
+            $insert=$db->prepare("INSERT INTO penghasilan(nip,bulan,tahun,gapok,tpenghasilan,tbersih,employee_name,department_code,department_name)
+                SELECT nip,'06','2027',?,?,?,nama,kd_bagian,'Bagian Dummy' FROM karyawan WHERE nip='DUMMY001'");
+            foreach (['100000','200000'] as $amount) $insert->execute([$amount,$amount,$amount]);
+            break;
         case 'seed':ob_start();require BASE_PATH.'/scripts/seed-employee-portal.php';ob_end_clean();echo 'Seeder idempoten.';break;
         case 'corrupt':
             $value=$db->query("SELECT password_encrypted FROM app_users WHERE username='DUMMY001'")->fetchColumn();

@@ -1,86 +1,76 @@
 import json
-import re
 from pathlib import Path
 
 import pymupdf as fitz
 
 output = Path(__file__).resolve().parents[1] / "storage" / "qa" / "print"
 fixture = json.loads((output / "fixture.json").read_text(encoding="utf-8"))
-expected_slips = {"single-slip": 1, "all-slips": 2, "department-slips": 1, "all-department-slips": 2, "reference-slip": 1}
+expected_slips = {
+    "single-slip": ["first"],
+    "all-slips": ["first", "second"],
+    "department-slips": ["first"],
+    "all-department-slips": ["first", "second"],
+    "reference-slip": ["reference"],
+    "paginated-slips": fixture["batch"],
+}
 results = []
 
 
-def verify_identity_alignment(page, filename, page_number):
-    words = page.get_text("words")
-    positions = []
-    for label in ("NIP", "Nama", "Jumlah"):
-        anchor = min((word for word in words if word[4] == label), key=lambda word: word[0])
-        row = sorted((word for word in words if abs(word[1] - anchor[1]) < 0.25), key=lambda word: word[0])
-        colon_index = next(index for index, word in enumerate(row) if word[4] == ":")
-        positions.append((row[colon_index][0], row[colon_index + 1][0]))
-    for coordinate in (0, 1):
-        values = [position[coordinate] for position in positions]
-        assert max(values) - min(values) <= 0.25, (filename, "identity alignment", page_number, positions)
-    effective = next(word for word in words if word[4] == "Jumlah")
-    incoming = next(word for word in words if word[4] == "Masuk")
-    assert abs(effective[1] - incoming[1]) <= 0.25, (filename, "attendance baseline", page_number)
-    month = page.search_for("Bulan")[0]
-    assert abs(effective[1] - month.y0) <= 0.25, (filename, "period baseline", page_number)
-    return positions
+def verify_receipt(page, person, filename, index):
+    flat = " ".join(page.get_text().split())
+    assert flat.count("SLIP GAJI Yayasan Mutiara Hikmah") == 1, (filename, index)
+    assert "Nomor slip" in flat, (filename, index)
+    logos = sorted((fitz.Rect(box) for kind, box in page.get_bboxlog() if kind == "fill-image"), key=lambda rect: rect.width)
+    assert len(logos) == 2 and logos[0].y1 < page.rect.height / 8, (filename, index, "header logo")
+    watermark = logos[1]
+    assert abs(watermark.width * 25.4 / 72 - 72) < 1, (filename, index, "watermark width")
+    assert abs((watermark.x0 + watermark.x1 - page.rect.width) / 2) < 3, (filename, index, "horizontal center")
+    assert abs((watermark.y0 + watermark.y1 - page.rect.height) / 2) < 3, (filename, index, "vertical center")
+    assert person["name"] in flat and person["nip"] in flat, (filename, index, "identity")
+    assert f"SG-{person['id']}" in flat, (filename, index, "reference")
+    for field, value in person["numbers"].items():
+        formatted = f"{int(value):,}".replace(",", ".")
+        expected = "-Rp " + formatted[1:] if formatted.startswith("-") else formatted
+        assert expected in flat or str(value) in flat, (filename, index, field, expected)
+    for label in ("Penghasilan bruto", "Total potongan", "Hari efektif", "Jumlah overtime", "Penerima", "Tambun"):
+        assert label in flat, (filename, index, label)
+    for excluded in ("Filter laporan", "Cetak / Simpan PDF", "Ruang kerja", "Pratinjau", "Rincian gaji"):
+        assert excluded not in flat, (filename, index, excluded)
+    net = page.search_for("Gaji bersih")[0]
+    identity = page.search_for("NIP")[0]
+    assert net.y0 < identity.y0, (filename, index, "net above identity")
+    last_total = page.search_for("Total potongan")[0].y1
+    income = next(location for location in page.search_for("Penghasilan") if location.y0 > last_total)
+    deductions = next(location for location in page.search_for("Potongan") if location.y0 > last_total)
+    assert abs(income.y0 - deductions.y0) < 2 and income.x1 < deductions.x0, (filename, index, "columns")
+
 
 for filename in sorted(output.glob("*.pdf")):
-    document = fitz.open(filename)
-    is_slip = filename.stem in expected_slips
-    expected_size = (297, 210)
-    if is_slip:
-        assert len(document) == expected_slips[filename.stem], (filename.name, len(document))
-    if filename.stem in ("rekap_periode", "rekap_periode_bagian", "detailed"):
-        assert len(document) > 1, filename.name
-    for index, page in enumerate(document):
-        width, height = page.rect.width * 25.4 / 72, page.rect.height * 25.4 / 72
-        assert abs(width - expected_size[0]) < 0.5 and abs(height - expected_size[1]) < 0.5, (filename.name, width, height)
-        text = page.get_text()
-        assert text.strip(), (filename.name, "blank page", index + 1)
-        assert "YAYASAN MUTIARA HIKMAH" in text, (filename.name, "missing repeated title", index + 1)
-        assert fixture["officer"] in text, (filename.name, "missing officer", index + 1)
-        assert "31-Oct-2026, 16:30:25 WIB" in text, (filename.name, "missing print time", index + 1)
-        if is_slip:
-            verify_identity_alignment(page, filename.name, index + 1)
-            person = fixture["reference"] if filename.stem == "reference-slip" else fixture["first" if index == 0 else "second"]
-            normalized = " ".join(text.split())
-            assert person["name"] in normalized, (filename.name, "truncated identity", index + 1)
-            assert person["nip"] in text, (filename.name, "missing NIP", index + 1)
-            for field, value in person["numbers"].items():
-                if field in ("hijin", "halpha"):
-                    continue
-                expected = f"{int(value):,}".replace(",", ".")
-                assert expected in text or str(value) in text, (filename.name, field, expected, index + 1)
-            for excluded in ("Filter laporan", "Cetak / Simpan PDF", "Ruang kerja", "Pratinjau", "Keluar akun"):
-                assert excluded not in text, (filename.name, "UI included in print", excluded)
-            assert text.count("SLIP GAJI KARYAWAN YAYASAN MUTIARA HIKMAH") == 1, (filename.name, "duplicate screen slip printed")
-            income = page.search_for("Penghasilan")[0]
-            deductions = page.search_for("Potongan")[0]
-            assert abs(income.y0 - deductions.y0) < 2 and income.x1 < deductions.x0, (filename.name, "columns")
-            gross = page.search_for("Jumlah Kotor")[0]
-            total = page.search_for("Total Potongan")[0]
-            assert abs(gross.y0 - total.y0) < 2, (filename.name, "totals alignment")
-            salary = page.search_for("Gaji Pokok")[0]
-            allowance = page.search_for("T. Jabatan")[0]
-            assert abs(allowance.y0 - salary.y0 - 5.1 * 72 / 25.4) < 2, (filename.name, "slip row spacing")
-        margin = 12
-        for x0, y0, x1, y1, word, *_ in page.get_text("words"):
-            assert x0 >= margin * 72 / 25.4 - 2 and y0 >= margin * 72 / 25.4 - 2, (filename.name, "outside top/left", index + 1, word)
-            assert x1 <= page.rect.width - margin * 72 / 25.4 + 2 and y1 <= page.rect.height - margin * 72 / 25.4 + 2, (filename.name, "outside bottom/right", index + 1, word)
-        if index == 0 or index == len(document) - 1:
-            page.get_pixmap(matrix=fitz.Matrix(1.8, 1.8), alpha=False).save(output / f"{filename.stem}-page-{index + 1}.png")
-    if is_slip:
-        normalized = re.sub(r"\s+", " ", document[0].get_text())
-        person = fixture["reference"] if filename.stem == "reference-slip" else fixture["first"]
-        assert person["name"] in normalized, (filename.name, "truncated name")
-        if filename.stem != "reference-slip":
-            assert "900.000.000.000.000.000" in normalized, (filename.name, "truncated amount")
-    results.append({"file": filename.name, "pages": len(document), "paper_mm": expected_size})
+    with fitz.open(filename) as document:
+        people = expected_slips.get(filename.stem)
+        expected_size = (210, 297) if people else (297, 210)
+        if people:
+            assert len(document) == len(people), (filename.name, len(document))
+        if filename.stem in ("rekap_periode", "rekap_periode_bagian", "detailed"):
+            assert len(document) > 1, filename.name
+        for index, page in enumerate(document):
+            width, height = page.rect.width * 25.4 / 72, page.rect.height * 25.4 / 72
+            assert abs(width - expected_size[0]) < 0.5 and abs(height - expected_size[1]) < 0.5, (filename.name, width, height)
+            text = page.get_text()
+            assert "YAYASAN MUTIARA HIKMAH" in text.upper(), (filename.name, "missing title", index + 1)
+            assert fixture["officer"] in text, (filename.name, "missing officer", index + 1)
+            assert "31-Oct-2026, 16:30:25 WIB" in text, (filename.name, "missing print time", index + 1)
+            if people:
+                person = people[index]
+                verify_receipt(page, fixture[person] if isinstance(person, str) else person, filename.name, index + 1)
+            margin = 12 * 72 / 25.4 - 2
+            for x0, y0, x1, y1, word, *_ in page.get_text("words"):
+                assert x0 >= margin and y0 >= margin, (filename.name, "outside top/left", index + 1, word)
+                assert x1 <= page.rect.width - margin and y1 <= page.rect.height - margin, (filename.name, "outside bottom/right", index + 1, word)
+            if index == 0 or index == len(document) - 1:
+                page.get_pixmap(matrix=fitz.Matrix(1.5, 1.5), alpha=False).save(output / f"{filename.stem}-page-{index + 1}.png")
+        results.append({"file": filename.name, "pages": len(document), "paper_mm": expected_size})
 
 (output / "verification.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
 print(json.dumps(results, indent=2))
-print("PASS: A4 landscape slips and recaps; page counts, slip spacing, columns, complete identities/amounts, no screen UI, officer, timestamp and 12 mm margins.")
+print("PASS: A4 portrait slips and landscape recaps; identities, totals, margins, and pagination.")

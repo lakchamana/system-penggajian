@@ -1,47 +1,95 @@
 <?php
-$incomeFields=array_keys(App\Domain\PrintLayout::INCOME);
-$deductionFields=array_keys(App\Domain\PrintLayout::DEDUCTIONS);
-$officerName=$officers[(int)$row['id']];
-$amountClass=static function(mixed $value): string {$length=strlen(App\Domain\PrintLayout::amount($value));return $length>20?'slip-amount-extra-long':($length>16?'slip-amount-long':'');};
-$quantityFields=['ulembur'=>'lembur','uinfal'=>'infal','uovertime'=>'overtime'];
+use App\Domain\{PayrollFields, PrintLayout};
+
+$slipId = (int)$row['id'];
+$detailsId = 'slip-details-'.$slipId;
+$periodLabel = month_name((int)$row['bulan']).' '.$row['tahun'];
+$net = money($row['tbersih']);
+$logo = $slipLogoUrl ?? url('public/assets/mutiara-hikmah-slip.jpg');
 ?>
-<article class="slip legacy-slip" aria-label="Slip gaji <?=e($row['nama'])?>" data-slip-nip="<?=e($row['nip'])?>">
- <div class="legacy-slip-body">
- <h2 class="legacy-slip-title">SLIP GAJI KARYAWAN YAYASAN MUTIARA HIKMAH</h2>
- <table class="slip-identity legacy-slip-identity" role="presentation"><tbody>
-  <tr><td class="legacy-slip-label">NIP</td><td class="legacy-slip-separator">:</td><td><?=e($row['nip'])?></td></tr>
-  <tr><td class="legacy-slip-label">Nama</td><td class="legacy-slip-separator">:</td><td><?=e($row['nama'])?></td></tr>
- </tbody></table>
- <table class="legacy-slip-attendance" role="presentation"><tbody><tr>
-  <td class="legacy-slip-label">Jumlah Hari Efektif</td><td class="legacy-slip-separator">:</td><td class="legacy-effective-days" data-slip-quantity="hefektif"><?=e($row['hefektif'])?></td>
-  <td class="legacy-workday-label">Masuk Kerja</td><td class="legacy-workday-separator">:</td><td class="legacy-workday-count" data-slip-quantity="hmasuk"><?=e($row['hmasuk'])?></td>
-  <td class="legacy-slip-period"><span>Bulan</span><span>:</span><span><?=e(month_name((int)$row['bulan']))?></span><span><?=e($row['tahun'])?></span></td>
- </tr></tbody></table>
- <table class="legacy-slip-components">
-  <colgroup span="4"></colgroup><colgroup span="1"></colgroup><colgroup span="4"></colgroup>
-  <thead>
-   <?php // Dompdf fixes the column widths from the first row. ?>
-   <tr class="slip-column-widths" aria-hidden="true"><td class="slip-income-label-col"></td><td class="slip-colon-col"></td><td class="slip-currency-col"></td><td class="slip-income-amount-col"></td><td class="slip-gutter"></td><td class="slip-deduction-label-col"></td><td class="slip-colon-col"></td><td class="slip-currency-col"></td><td class="slip-deduction-amount-col"></td></tr>
-   <tr><th colspan="4" scope="colgroup">Penghasilan</th><th class="slip-gutter"></th><th colspan="4" scope="colgroup">Potongan</th></tr>
-  </thead>
-  <tbody>
-  <?php foreach($incomeFields as $index=>$incomeField):$deductionField=$deductionFields[$index]??null;?>
-   <tr>
-    <td><span class="legacy-slip-component-label"><span><?=e(App\Domain\PrintLayout::INCOME[$incomeField])?></span><?php if(isset($quantityFields[$incomeField])):$quantity=$quantityFields[$incomeField];?><span data-slip-quantity="<?=e($quantity)?>"><?=e($row[$quantity]??'')?></span><?php endif;?></span></td><td>:</td><td>Rp.</td><td class="legacy-slip-amount <?=$amountClass($row[$incomeField])?>" data-slip-field="<?=e($incomeField)?>"><?=e(App\Domain\PrintLayout::amount($row[$incomeField]))?></td>
-    <td class="slip-gutter"></td>
-    <?php if($deductionField!==null):?><td><?=e(App\Domain\PrintLayout::DEDUCTIONS[$deductionField])?></td><td>:</td><td>Rp.</td><td class="legacy-slip-amount <?=$amountClass($row[$deductionField])?>" data-slip-field="<?=e($deductionField)?>"><?=e(App\Domain\PrintLayout::amount($row[$deductionField]))?></td><?php else:?><td colspan="4"></td><?php endif;?>
-   </tr>
-  <?php endforeach;?>
-  </tbody>
-  <tfoot>
-   <tr><td>Jumlah Kotor</td><td>:</td><td>Rp.</td><td class="legacy-slip-amount <?=$amountClass($row['tpenghasilan'])?>" data-slip-field="tpenghasilan"><?=e(App\Domain\PrintLayout::amount($row['tpenghasilan']))?></td><td class="slip-gutter"></td><td>Total Potongan</td><td>:</td><td>Rp.</td><td class="legacy-slip-amount <?=$amountClass($row['tpotongan'])?>" data-slip-field="tpotongan"><?=e(App\Domain\PrintLayout::amount($row['tpotongan']))?></td></tr>
-   <tr class="legacy-slip-net"><td colspan="4"></td><td class="slip-gutter"></td><td>Gaji Bersih</td><td>:</td><td>Rp.</td><td class="legacy-slip-amount <?=$amountClass($row['tbersih'])?>" data-slip-field="tbersih"><?=e(App\Domain\PrintLayout::amount($row['tbersih']))?></td></tr>
-  </tfoot>
- </table>
- <div class="legacy-slip-signatures">
-  <div class="legacy-slip-issued"><?=e($print['location'])?>, <time data-print-timestamp><?=e($print['timestamp'])?></time></div>
-  <div class="legacy-slip-accounting"><span>Accounting</span><div class="legacy-signature-space"></div><span class="<?=mb_strlen($officerName)>60?'signature-name-long':''?>"><?=e($officerName)?></span></div>
-  <div class="legacy-slip-receiver"><span>Penerima</span><div class="legacy-signature-space"></div><span class="<?=mb_strlen($row['nama'])>60?'signature-name-long':''?>"><?=e($row['nama'])?></span></div>
- </div>
- </div>
+<article class="slip salary-slip" aria-label="Slip gaji <?=e($row['nama'])?>, SG-<?=$slipId?>" data-slip-id="<?=$slipId?>" data-slip-nip="<?=e($row['nip'])?>">
+    <img class="salary-slip-print-watermark" src="<?=e($logo)?>" alt="" aria-hidden="true">
+    <header class="salary-slip-header">
+        <img class="salary-slip-logo" src="<?=e($logo)?>" width="56" height="56" alt="">
+        <h2>SLIP GAJI</h2>
+        <p class="salary-slip-company">Yayasan Mutiara Hikmah</p>
+        <dl class="salary-slip-meta">
+            <div><dt>Periode</dt><dd><?=e($periodLabel)?></dd></div>
+            <div><dt>Nomor slip</dt><dd>SG-<?=$slipId?></dd></div>
+        </dl>
+    </header>
+
+    <div class="salary-slip-body">
+        <div class="salary-slip-net<?=strlen($net) > 20 ? ' salary-slip-net-long' : ''?>">
+            <span>Gaji bersih</span>
+            <strong data-slip-field="tbersih"><?=e($net)?></strong>
+        </div>
+
+        <dl class="salary-slip-totals salary-slip-lines">
+            <?php foreach (['tpenghasilan'=>'Penghasilan bruto', 'tpotongan'=>'Total potongan'] as $field => $label): ?>
+                <?php $amount = money($row[$field]); ?>
+                <div<?=strlen($amount) > 20 ? ' class="salary-slip-wide-amount"' : ''?>>
+                    <dt><?=e($label)?></dt><dd data-slip-field="<?=e($field)?>"><?=e($amount)?></dd>
+                </div>
+            <?php endforeach; ?>
+        </dl>
+
+        <section class="salary-slip-receiver">
+            <h3>Identitas penerima</h3>
+            <dl class="salary-slip-identity">
+                <div><dt>Nama</dt><dd><?=e($row['nama'])?></dd></div>
+                <div><dt>NIP</dt><dd><?=e($row['nip'])?></dd></div>
+                <div><dt>Bagian</dt><dd><?=e($row['nama_bagian'])?></dd></div>
+            </dl>
+        </section>
+
+        <button type="button" class="salary-slip-toggle no-print" aria-controls="<?=e($detailsId)?>" hidden>
+            <span>Rincian gaji</span>
+            <?=icon('chevron-down')?>
+        </button>
+        <div class="salary-slip-details" id="<?=e($detailsId)?>">
+            <div class="salary-slip-breakdown">
+                <?php foreach (['Penghasilan' => PrintLayout::INCOME, 'Potongan' => PrintLayout::DEDUCTIONS] as $label => $fields): ?>
+                    <section class="salary-slip-components">
+                        <h3><?=e($label)?></h3>
+                        <dl class="salary-slip-lines">
+                            <?php foreach ($fields as $field => $component): ?>
+                                <?php $amount = money($row[$field]); ?>
+                                <div<?=strlen($amount) > 20 ? ' class="salary-slip-wide-amount"' : ''?>>
+                                    <dt><?=e($component)?></dt>
+                                    <dd data-slip-field="<?=e($field)?>"><?=e($amount)?></dd>
+                                </div>
+                            <?php endforeach; ?>
+                        </dl>
+                    </section>
+                <?php endforeach; ?>
+            </div>
+
+            <section class="salary-slip-attendance">
+                <h3>Kehadiran dan kegiatan</h3>
+                <dl class="salary-slip-lines">
+                    <?php foreach (PayrollFields::ATTENDANCE as $field => $label): ?>
+                        <div>
+                            <dt><?=e($label)?></dt>
+                            <dd data-slip-quantity="<?=e($field)?>"><?=e($row[$field] ?? '')?></dd>
+                        </div>
+                    <?php endforeach; ?>
+                </dl>
+            </section>
+
+            <footer class="salary-slip-footer">
+                <p class="salary-slip-print-time"><?=e($print['location'])?>, <time data-print-timestamp><?=e($print['timestamp'])?></time></p>
+                <div class="salary-slip-signatures">
+                    <div class="salary-slip-accounting">
+                        <span>Accounting</span>
+                        <strong><?=e($officers[$slipId])?></strong>
+                    </div>
+                    <div class="salary-slip-recipient">
+                        <span>Penerima</span>
+                        <strong><?=e($row['nama'])?></strong>
+                    </div>
+                </div>
+            </footer>
+        </div>
+    </div>
 </article>

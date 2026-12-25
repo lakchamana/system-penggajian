@@ -59,16 +59,17 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await expect(page.locator('tbody')).not.toContainText('Bagian QA diubah');
     await require('./layout-refinement')(page,base,fixture,output);
     await require('./page-heading-cleanup')(page, base, fixture, output);
-    const report = async (query, filename) => {
+    const report = async (query, filename, checkScreen = async () => {}) => {
       await page.goto(base + '/laporan?' + new URLSearchParams({ bulan: '10', tahun: '2026', view: '1', ...query }));
       await expect(page.getByRole('button', { name: 'Cetak / Simpan PDF', exact: true })).toBeVisible();
       await expect(page.locator('[data-print-timestamp]').first()).toContainText(/\d{2}-[A-Z][a-z]{2}-\d{4}, \d{2}:\d{2}:\d{2} WIB/);
       const isSlip = query.type.startsWith('slip_');
       if (isSlip) {
-        await expect(page.locator('.admin-slip-preview')).toBeVisible();
-        const preview = await page.locator('.legacy-slip').first().boundingBox();
-        expect(preview.width).toBeGreaterThan(preview.height);
+        await expect(page.getByRole('table', {name:'Daftar slip gaji'})).toBeVisible();
+        await expect(page.locator('[data-slip-print]')).toBeHidden();
+        await expect(page.locator('#admin-slip-viewer')).toBeHidden();
       }
+      await checkScreen();
       await page.evaluate(() => {
         window.printCalls = 0;
         window.print = () => { window.printCalls++; window.dispatchEvent(new Event('beforeprint')); };
@@ -78,37 +79,79 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
       for (const stamp of await page.locator('[data-print-timestamp]').all()) await expect(stamp).toHaveText('31-Oct-2026, 16:30:25 WIB');
       await page.emulateMedia({media:'print'});
       if (isSlip) {
-        await expect(page.locator('.admin-slip-preview .legacy-slip').first()).toBeVisible();
-        await expect(page.locator('.legacy-slip')).toHaveCount(await page.locator('.admin-slip-preview .legacy-slip').count());
+        await expect(page.locator('[data-slip-print] .salary-slip-details').first()).toBeVisible();
+        const logo = page.locator('.salary-slip-logo').first();
+        await expect(logo).toHaveAttribute('src', /\/mutiara-hikmah-slip\.jpg$/);
+        await expect.poll(() => logo.evaluate(image => [image.naturalWidth, image.naturalHeight])).toEqual([447, 447]);
+        await expect(page.locator('[data-slip-list]')).toBeHidden();
       }
       await page.pdf({ path: path.join(output, filename + '.pdf'), preferCSSPageSize: true, printBackground: true, displayHeaderFooter: false, scale: 1 });
       await page.emulateMedia({media:'screen'});
       await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
       if (isSlip) {
-        await expect(page.locator('.admin-slip-preview')).toBeVisible();
+        await expect(page.locator('[data-slip-list]')).toBeVisible();
       }
     };
     await report({ type: 'slip_karyawan', nip: fixture.reference.nip, bulan:'9' }, 'reference-slip');
     await page.screenshot({path:path.join(output,'reference-slip-screen.png'),fullPage:true});
     await report({ type: 'slip_karyawan', nip: fixture.first.nip }, 'single-slip');
     await expect(page.locator('.slip')).toHaveCount(1);
-    await expect(page.locator('.legacy-slip-accounting')).toContainText(fixture.officer);
-    await expect(page.locator('.slip-identity')).toContainText(fixture.first.name);
+    const opener = page.getByRole('button', {name:/Lihat slip Karyawan Pengujian Nama/});
+    const viewer = page.getByRole('dialog', {name:'Pratinjau slip'});
+    await opener.focus();
+    await page.keyboard.press('Enter');
+    await expect(viewer).toBeVisible();
+    await expect(viewer.locator('.salary-slip-details')).toBeVisible();
+    await expect(viewer.locator('.salary-slip-accounting')).toContainText(fixture.officer);
+    await expect(viewer.locator('.salary-slip-identity')).toContainText(fixture.first.name);
     for (const [field, value] of Object.entries(fixture.first.numbers)) {
-      const amount = page.locator(`.legacy-slip [data-slip-field="${field}"]`);
-      if (await amount.count()) await expect(amount).toHaveText(currency(value));
+      const attendance = ['hefektif','hmasuk','hijin','halpha','lembur','infal','overtime'].includes(field);
+      const attribute = attendance ? 'data-slip-quantity' : 'data-slip-field';
+      const expected = attendance ? value : value.startsWith('-') ? '-Rp ' + currency(value).slice(1) : 'Rp ' + currency(value);
+      await expect(viewer.locator(`[${attribute}="${field}"]`)).toHaveText(expected);
     }
-    for(const field of ['hefektif','hmasuk','lembur','infal','overtime'])await expect(page.locator(`.legacy-slip [data-slip-quantity="${field}"]`)).toHaveText(fixture.first.numbers[field]);
-    await expect(page.locator('.legacy-slip-components tbody tr:nth-child(9) td').first()).toHaveText('Tunjangan Lain');
-    await expect(page.locator('.legacy-slip-components tbody tr:nth-child(10) td').first()).toHaveText('Lebih Jam Mengajar');
+    await expect(viewer.locator('[data-slip-field=lain1]')).toHaveText('Rp 23.456');
+    await expect(viewer.locator('[data-slip-field=kelebihan]')).toHaveText('Rp 7.890');
     await page.screenshot({ path: path.join(output, 'slip-screen.png'), fullPage: true });
-    await page.setViewportSize({ width: 390, height: 844 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    for (const width of [430, 390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect.poll(() => page.locator('#sidebar').evaluate(sidebar => sidebar.getBoundingClientRect().right)).toBeLessThanOrEqual(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+      await expect.poll(async () => (await viewer.boundingBox()).width).toBe(width);
+      await page.screenshot({ path: path.join(output, `slip-screen-${width}.png`) });
+    }
+    await page.keyboard.press('Escape');
+    await expect(viewer).toBeHidden();
+    await expect(opener).toBeFocused();
     await page.setViewportSize({ width: 1600, height: 1000 });
     await report({ type: 'slip_karyawan' }, 'all-slips');await expect(page.locator('.slip')).toHaveCount(2);
-    await expect(page.locator('.slip').nth(1).locator('[data-slip-field=tbersih]')).toHaveText('-1.000');
+    await expect(page.locator('.slip').nth(1).locator('[data-slip-field=tbersih]')).toHaveText('-Rp 1.000');
     await report({ type: 'slip_bagian', bagian: 'PA001' }, 'department-slips');await expect(page.locator('.slip')).toHaveCount(1);
     await report({ type: 'slip_bagian' }, 'all-department-slips');await expect(page.locator('.slip')).toHaveCount(2);
+    for (const width of [430, 390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    }
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await page.goto(base + '/laporan?type=slip_karyawan&bulan=7&tahun=2026&view=1');
+    await expect(page.locator('[data-slip-summary]:visible')).toHaveCount(8);
+    await expect(page.getByRole('navigation', {name:'Halaman daftar slip'})).toHaveCount(0);
+    await page.locator('.report-surface').screenshot({path:path.join(output,'eight-slips-screen.png')});
+    await report({type:'slip_bagian', bagian:'PA001', bulan:'8'}, 'paginated-slips', async () => {
+      await expect(page.locator('[data-slip-summary]:visible')).toHaveCount(10);
+      await expect(page.locator('[data-slip-range]')).toHaveText('Slip 1–10 dari 13');
+      await page.getByRole('button', {name:'Berikutnya', exact:true}).click();
+      await expect(page.locator('[data-slip-summary]:visible')).toHaveCount(3);
+      await expect(page.locator('[data-slip-range]')).toHaveText('Slip 11–13 dari 13');
+      const last = page.getByRole('button', {name:/Lihat slip Karyawan Batch 13/});
+      await last.click();
+      await expect(viewer.locator('.salary-slip-identity')).toContainText('Karyawan Batch 13');
+      await viewer.getByRole('button', {name:'Tutup pratinjau'}).click();
+      await expect(last).toBeFocused();
+      await page.setViewportSize({width:320,height:844});
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+      await page.setViewportSize({width:1600,height:1000});
+    });
     for (const type of ['rekap_bagian', 'rekap_periode', 'rekap_periode_bagian', 'absensi', 'gapok']) {
       await report({ type, dari_bulan: '1', dari_tahun: '2010', sampai_bulan: '10', sampai_tahun: '2026' }, type);
       await expect(page.locator('.report-table')).toBeVisible();
@@ -128,7 +171,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await page.goto(base + '/laporan?type=slip_karyawan&bulan=1&tahun=2099&view=1');
     await expect(page.getByRole('button', { name: 'Cetak / Simpan PDF', exact: true })).toHaveCount(0);
     expect(errors).toEqual([]);
-    console.log('PASS: CRUD Master, tujuh laporan, kedua slip dan batch A4 landscape; pratinjau kembali ke tampilan layar; pintasan slip, nominal, petugas, jam WIB, data kosong dan mobile.');
+    console.log('PASS: CRUD Master, tujuh laporan, kedua slip dan batch A4 portrait; pratinjau kembali ke tampilan layar; pintasan slip, nominal, petugas, jam WIB, data kosong dan mobile.');
   } finally {
     await browser?.close();
     if (server) { server.kill();if (server.exitCode === null) await new Promise(resolve => server.once('exit', resolve)); }

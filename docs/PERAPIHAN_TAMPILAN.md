@@ -16,7 +16,7 @@ Revisi tampilan mempertahankan palet hijau, perhitungan, sumber data, autentikas
 - Reset Penggajian membuka halaman tanpa parameter: periode transaksi terbaru, semua bagian, pencarian kosong, dan halaman pertama. Daftar transaksi dan ringkasan langsung menampilkan hasil default. Tautan Reset tetap bekerja ketika input belum valid dan tidak menghapus data.
 - Ketujuh laporan memiliki Reset, yang mempertahankan jenis laporan dan mengembalikan filter ke default sekaligus menutup pratinjau. Rekap rentang mengelompokkan bulan/tahun dalam Periode Awal dan Periode Akhir.
 - Tahun pada Slip & Laporan menggunakan input angka dengan langkah satu tahun, dapat diketik pada rentang 1900–9999, termasuk tahun mendatang tanpa transaksi. Rekap Gaji Pokok tetap tanpa filter tahun. Mengubah tahun tidak otomatis mengirim formulir; gunakan Tampilkan.
-- Slip memakai satu template bersama untuk seluruh pintasan, dengan A5 landscape, satu transaksi per halaman, Times New Roman, identitas dan kehadiran sejajar, dua kelompok komponen dengan pemisah tengah, jumlah kegiatan, total, tanda tangan dinamis, serta tanggal/jam/WIB. Rekap tetap A4 landscape. Cetak pada skala 100% tanpa header/footer bawaan browser.
+- Slip memakai satu template untuk portal karyawan, panel pratinjau admin, dan kedua pintasan transaksi. Slip dicetak dalam A4 portrait, satu transaksi per halaman, dengan watermark logo di tengah. Rekap memakai A4 landscape.
 
 ## Verifikasi
 

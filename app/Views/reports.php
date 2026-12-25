@@ -3,7 +3,7 @@
 <?php if($error):?><div class="alert alert-danger mt-4" role="alert"><?=e($error)?></div><?php elseif($view):?>
 <section class="surface report-surface"><div class="report-toolbar"><div><h2>Pratinjau</h2><span class="muted-small"><?=count($rows)?> <?=$type==='gapok'?'karyawan':'transaksi'?> ditampilkan</span></div><?php if($rows):?><button class="btn btn-primary btn-sm" type="button" data-print><?=icon('print')?> Cetak / Simpan PDF</button><?php endif;?></div><?php if(!$rows):?><div class="empty-state"><?=icon('receipt')?><strong>Tidak ada data pada cakupan ini</strong><p>Periksa kembali periode, karyawan, atau bagian yang dipilih.</p></div><?php else:?><div class="report-document <?=$isSlip?'slips-document':''?>">
 <?php if($isSlip):?>
-<div class="admin-slip-preview"><?php foreach($rows as $row):require __DIR__.'/slip.php';endforeach;?></div>
+<?php require __DIR__.'/report-slips.php'; ?>
 <?php else:?>
 <?php $printHeadingTitle=$reportTitle; ?><div class="report-title"><?php require __DIR__.'/print-heading.php'; ?></div>
 <?php

@@ -69,6 +69,7 @@ function icon(string $name, string $class = ''): string {
         'trash'=>'<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v6m4-6v6"/>',
         'print'=>'<path d="M6 9V3h12v6M6 18H3V9h18v9h-3M6 14h12v7H6zM17 11h.01"/>',
         'download'=>'<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',
+        'share'=>'<path d="m8.7 10.5 6.6-3.8m-6.6 6.8 6.6 3.8"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/>',
         'info'=>'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>',
         'clock'=>'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
         'leaf'=>'<path d="M20 3c0 0 2 12-5 16a8 8 0 0 1-10-2C0 9 11 4 20 3Z"/><path d="M4 21 16 8"/>',
