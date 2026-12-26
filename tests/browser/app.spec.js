@@ -45,10 +45,12 @@ test.describe.serial('Penggajian with restored source fixtures',()=>{
   expect((await handle.boundingBox()).x).toBeGreaterThanOrEqual(await sidebar.evaluate(element=>element.getBoundingClientRect().right));
   await drag(320);await width(320);await expect(page.locator('body')).not.toHaveClass(/sidebar-resizing/);
   await page.reload();await width(320);
-  await page.goto('/transaksi/form');await width(320);
+  await page.goto('/transaksi/form');
+  await expect(sidebar).toHaveCount(0);await noOverflow();
+  await page.getByRole('link',{name:'Kembali ke daftar transaksi'}).click();await width(320);
   await drag(1000);await width(400);
   await page.screenshot({path:'storage/qa/sidebar-wide.png'});
-  for(const route of ['/admin','/transaksi/form','/laporan?type=slip_karyawan','/master/karyawan']){await page.goto(route);await width(400);await noOverflow();}
+  for(const route of ['/admin','/transaksi','/laporan?type=slip_karyawan','/master/karyawan']){await page.goto(route);await width(400);await noOverflow();}
   await drag(50);await width(260);await noOverflow();expect(await sidebar.evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
   await page.screenshot({path:'storage/qa/sidebar-narrow.png'});
   await drag(50);await width(260);await handle.focus();await page.keyboard.press('ArrowLeft');await width(260);await expect(handle).toHaveAttribute('aria-valuemin','260');

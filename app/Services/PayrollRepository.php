@@ -5,7 +5,7 @@ use App\Core\Database;
 use App\Domain\{PayrollPeriod,PayrollValidationException};
 final class PayrollRepository {
     public function period(): array {
-        $last=Database::connection()->query("SELECT bulan,tahun FROM penghasilan WHERE bulan REGEXP '^[0-9]{1,2}$' AND tahun REGEXP '^[0-9]{4}$' AND CAST(bulan AS UNSIGNED) BETWEEN 1 AND 12 AND CAST(tahun AS UNSIGNED) BETWEEN 1900 AND 9999 ORDER BY CAST(tahun AS UNSIGNED) DESC,CAST(bulan AS UNSIGNED) DESC,id DESC LIMIT 1")->fetch();
+        $last=isset($_GET['bulan'],$_GET['tahun']) ? [] : Database::connection()->query("SELECT bulan,tahun FROM penghasilan WHERE bulan REGEXP '^[0-9]{1,2}$' AND tahun REGEXP '^[0-9]{4}$' AND CAST(bulan AS UNSIGNED) BETWEEN 1 AND 12 AND CAST(tahun AS UNSIGNED) BETWEEN 1900 AND 9999 ORDER BY CAST(tahun AS UNSIGNED) DESC,CAST(bulan AS UNSIGNED) DESC,id DESC LIMIT 1")->fetch();
         $month=PayrollPeriod::value(array_key_exists('bulan',$_GET)?$_GET['bulan']:($last['bulan']??date('n')),'Bulan',1,12);
         $year=PayrollPeriod::value(array_key_exists('tahun',$_GET)?$_GET['tahun']:($last['tahun']??date('Y')),'Tahun',1900,9999);
         $raw=$_GET['bagian']??'';

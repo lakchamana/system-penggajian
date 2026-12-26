@@ -14,7 +14,21 @@ $server = Database::connection(false);
 $checks = 0;
 function ensure(bool $value, string $label): void { global $checks; if (!$value) throw new RuntimeException('FAIL: ' . $label); $checks++; }
 function resetFixture(PDO $db): void {
-    foreach ($db->query("SHOW FULL TABLES WHERE Table_type='BASE TABLE'")->fetchAll(PDO::FETCH_COLUMN) as $table) $db->exec('TRUNCATE TABLE `' . str_replace('`', '``', $table) . '`');
+    $database = $db->query('SELECT DATABASE()')->fetchColumn();
+    if (!preg_match('/^penggajian_migration_test_[a-f0-9]{8}$/D', (string)$database)) {
+        throw new RuntimeException('Reset fixture requires an isolated migration test database.');
+    }
+    $tables = $db->query("SHOW FULL TABLES WHERE Table_type='BASE TABLE'")->fetchAll(PDO::FETCH_COLUMN);
+    $db->beginTransaction();
+    try {
+        foreach (array_unique(['password_reset_tokens', 'app_users', 'karyawan', ...$tables]) as $table) {
+            $db->exec('DELETE FROM `' . str_replace('`', '``', $table) . '`');
+        }
+        $db->commit();
+    } catch (Throwable $error) {
+        $db->rollBack();
+        throw $error;
+    }
 }
 require __DIR__.'/legacy-migration-fixtures.php';
 function hasCode(array $result, string $code): bool { return in_array($code, array_column($result['exceptions'], 'code'), true); }

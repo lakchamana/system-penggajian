@@ -17,6 +17,7 @@ async function changePassword(page,current,password){await closeFeedback(page);a
 async function noOverflow(page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);}
 async function verifyPasswordToggle(page, id) {
  const input=page.locator('#'+id),toggle=page.locator('[aria-controls="'+id+'"][data-password-toggle]');
+ const fieldLabel=(await page.locator('label[for="'+id+'"]').innerText()).toLocaleLowerCase('id');
  const bounds=await toggle.boundingBox();
  expect(bounds.width).toBeGreaterThanOrEqual(44);
  expect(bounds.height).toBeGreaterThanOrEqual(44);
@@ -25,12 +26,12 @@ async function verifyPasswordToggle(page, id) {
  await toggle.focus();
  await page.keyboard.press('Space');
  await expect(input).toHaveAttribute('type','text');
- await expect(toggle).toHaveAccessibleName('Sembunyikan kata sandi');
+ await expect(toggle).toHaveAccessibleName('Sembunyikan '+fieldLabel);
  await expect(toggle.locator('.password-eye-closed')).toBeHidden();
  await expect(toggle.locator('.password-eye-open')).toBeVisible();
  await page.keyboard.press('Enter');
  await expect(input).toHaveAttribute('type','password');
- await expect(toggle).toHaveAccessibleName('Tampilkan kata sandi');
+ await expect(toggle).toHaveAccessibleName('Tampilkan '+fieldLabel);
  await expect(toggle.locator('.password-eye-closed')).toBeVisible();
 }
 async function verifyModalOnPhone(page) {

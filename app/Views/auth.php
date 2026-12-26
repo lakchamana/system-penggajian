@@ -1,5 +1,6 @@
 <?php
 $mode = $mode ?? ($setup ? 'setup' : 'login');
+$brandLogo = url('public/assets/mutiara-hikmah-slip.jpg');
 $portal = $portal ?? App\Core\Portal::Admin;
 $isEmployee = $portal === App\Core\Portal::Employee;
 $usernameLabel = $isEmployee ? 'NIP' : 'ID pengguna';
@@ -23,14 +24,14 @@ $submit = match ($mode) { 'setup' => 'Buat akun pengelola', 'forgot' => 'Kirim t
     <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="app-base-path" content="<?=e(app_base_path())?>">
     <title><?=e($title)?> · Mutiara Hikmah</title>
-    <link rel="icon" href="<?=e(url('public/assets/brand.svg'))?>">
+    <link rel="icon" type="image/jpeg" href="<?=e($brandLogo)?>">
     <link rel="stylesheet" href="<?=e(url('public/assets/vendor/bootstrap.min.css'))?>">
     <link rel="stylesheet" href="<?=e(url('public/assets/app.css',['v'=>(string)filemtime(BASE_PATH.'/public/assets/app.css')]))?>">
 </head>
 <body class="auth-body<?=$mode === 'login' ? ' auth-login' : ''?>">
 <main class="auth-shell">
     <section class="auth-story">
-        <a href="<?=e(url($portal->loginPath()))?>" class="brand light"><span class="brand-mark"><?=icon('leaf')?></span><span>MUTIARA<span class="brand-sub">SISTEM PENGGAJIAN</span></span></a>
+        <a href="<?=e(url($portal->loginPath()))?>" class="brand light" aria-label="Mutiara Hikmah, Sistem Penggajian"><img class="brand-mark" src="<?=e($brandLogo)?>" alt="" width="48" height="48"><span>MUTIARA<span class="brand-sub">SISTEM PENGGAJIAN</span></span></a>
         <div class="auth-story-content"><span class="auth-kicker">LEBIH TERTATA. LEBIH BERMAKNA.</span><h1>Setiap kontribusi,<br>layak dikelola<br><em>dengan baik.</em></h1><p>Satu ruang kerja untuk mengelola data karyawan, penghasilan, dan laporan Yayasan Mutiara Hikmah.</p><div class="auth-feature"><?=icon('shield')?><span>Ruang kerja lokal untuk data penggajian Anda.</span></div></div>
         <div class="auth-story-footer">Yayasan Mutiara Hikmah <span>Penggajian, dalam genggaman.</span></div>
     </section>

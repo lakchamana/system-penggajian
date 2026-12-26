@@ -131,9 +131,10 @@ async function submitPassword(page, password, confirmation = password) {
       headers: { 'X-Requested-With': 'XMLHttpRequest' }, form: { _csrf: csrf, token: new URL(secondLink).searchParams.get('token'), password: 'short', password_confirmation: 'short' }
     });
     expect(invalid.status()).toBe(422);
-    await page.getByRole('button', { name: 'Tampilkan kata sandi', exact: true }).click();
+    await page.getByRole('button', { name: 'Tampilkan kata sandi baru', exact: true }).click();
     await expect(page.locator('#password')).toHaveAttribute('type', 'text');
-    await page.getByRole('button', { name: 'Sembunyikan kata sandi', exact: true }).click();
+    await expect(page.locator('#confirmation')).toHaveAttribute('type', 'password');
+    await page.getByRole('button', { name: 'Sembunyikan kata sandi baru', exact: true }).click();
     await submitPassword(page, 'Qa!Auth-After-2026');
     await expect(page).toHaveURL(base + '/admin/login'); await closeFeedback(page);
     const after = JSON.parse(fixture('status'));
@@ -145,7 +146,7 @@ async function submitPassword(page, password, confirmation = password) {
     await expect(page.locator('#feedback-message')).toContainText('tidak sesuai'); await closeFeedback(page);
     await login(page, base, 'Qa!Auth-After-2026'); await expect(page).toHaveURL(base + '/admin');
     await page.goto(base + '/profil'); await expect(page.getByLabel('Email pemulihan')).toHaveValue('qa-auth@example.com');
-    await page.getByLabel('Kata sandi saat ini').fill('Qa!Auth-After-2026');
+    await page.getByLabel('Kata sandi saat ini', { exact: true }).fill('Qa!Auth-After-2026');
     await page.getByLabel('Email pemulihan').fill('updated@example.com');
     await page.getByRole('button', { name: 'Simpan perubahan' }).click();
     await expect(page.locator('#feedback-message')).toContainText('Profil berhasil'); await closeFeedback(page);

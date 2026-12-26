@@ -40,22 +40,119 @@ module.exports=async function verifyLayout(page,base,fixture,output){
   }
  };
  await page.goto(base+'/admin');
+ const sidebarLogo=page.locator('.sidebar img.brand-mark');
+ await expect(sidebarLogo).toHaveAttribute('src','/public/assets/mutiara-hikmah-slip.jpg');
+ await expect.poll(()=>sidebarLogo.evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
  await expect(page.getByRole('table')).toHaveCount(0);
  await expect(page.getByRole('heading',{name:'Tren Penghasilan Bersih'})).toBeVisible();
  await expect(page.getByRole('heading',{name:'Distribusi Gaji per Bagian'})).toBeVisible();
  await page.goto(base+'/transaksi/form');
- const context=page.locator('.payroll-context');
+ const context=page.getByRole('region',{name:'Konteks transaksi',exact:true});
+ const attendance=page.getByRole('region',{name:'Kehadiran & kegiatan',exact:true});
+ const results=page.getByRole('region',{name:'Hasil penghasilan dan potongan',exact:true});
+ const income=page.getByRole('region',{name:'Penghasilan',exact:true});
+ const deductions=page.getByRole('region',{name:'Potongan',exact:true});
+ const payrollSummary=page.getByRole('complementary',{name:'Ringkasan penghasilan'});
+ const transactionPeriod=page.locator('[data-context-period]');
+ const employeeInput=page.locator('#employee-nip');
+ const employeeName=page.locator('#employee-name');
+ const verifyDesktopCards=async()=>{
+  const contextBox=await context.boundingBox(),attendanceBox=await attendance.boundingBox();
+  const incomeBox=await income.boundingBox(),deductionsBox=await deductions.boundingBox();
+  const summaryBox=await payrollSummary.boundingBox();
+  expect(attendanceBox.x).toBeGreaterThan(contextBox.x+contextBox.width);
+  expect(attendanceBox.y-contextBox.y).toBeLessThanOrEqual(16);
+  expect(incomeBox.y).toBeGreaterThan(attendanceBox.y+attendanceBox.height);
+  expect(deductionsBox.y).toBe(incomeBox.y);
+  expect(deductionsBox.y+deductionsBox.height).toBe(incomeBox.y+incomeBox.height);
+  expect(summaryBox.x+summaryBox.width).toBeLessThan(attendanceBox.x);
+  expect(summaryBox.y).toBeGreaterThan(contextBox.y);
+  await noOverflow();
+ };
+ await expect(page.getByRole('heading',{name:'Transaksi Baru',exact:true})).toBeVisible();
+ await expect(page.locator('.sidebar,.topbar')).toHaveCount(0);
+ for(const [width,height] of [[1920,940],[1680,820],[1366,768]]){
+  await page.setViewportSize({width,height});
+  await verifyDesktopCards();
+  expect(await page.evaluate(()=>document.documentElement.scrollHeight)).toBeLessThanOrEqual(height);
+  const formBounds=await page.locator('#payroll-form').boundingBox();
+  expect(formBounds.width).toBeGreaterThan(width*.96);
+  expect(formBounds.y+formBounds.height).toBeGreaterThan(height-30);
+  await expect(income.getByText('Gaji pokok',{exact:true})).toHaveCSS('font-size','15px');
+  await expect(income.getByLabel('Gaji pokok',{exact:true})).toHaveCSS('font-size','16px');
+  await expect(page.getByRole('button',{name:'Simpan penghasilan',exact:true})).toBeInViewport({ratio:1});
+  if(width===1920)await page.screenshot({path:path.join(destination,'payroll-full-desktop.png')});
+ }
+ await page.setViewportSize({width:1600,height:1000});
+ const back=page.getByRole('link',{name:'Kembali ke daftar transaksi',exact:true});
+ const cancel=page.getByRole('link',{name:'Batal',exact:true});
+ await expect(cancel).toHaveAttribute('href',await back.getAttribute('href'));
  const fields=await context.locator('.context-field').evaluateAll(elements=>elements.map(element=>{const r=element.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width};}));
- for(const field of fields.slice(0,3))expect(field.y).toBe(fields[0].y);
- expect(Math.abs(fields[0].width-fields[1].width)).toBeLessThan(1);
- expect(fields[2].width).toBeGreaterThan(fields[0].width*1.9);
- expect(fields[3].y).toBe(fields[4].y);
- for(const control of await context.locator(':is(.form-control,button.select-dropdown-toggle):visible').all())expect(Math.round((await control.boundingBox()).height)).toBe(48);
- await expect(page.getByRole('button',{name:'Cari',exact:true})).toHaveCount(0);await expect(page.locator('#employee-picker')).toHaveCount(0);
+ expect(fields[0].y).toBe(fields[1].y);
+ expect(fields[0].width).toBeGreaterThan(fields[1].width);
+ for(let i=2;i<fields.length;i++){
+  expect(fields[i].y).toBeGreaterThan(fields[i-1].y);
+  expect(fields[i].width).toBeGreaterThan(fields[0].width);
+ }
  await checkYear('form-year');
- await page.screenshot({path:path.join(destination,'context-desktop.png'),fullPage:true});
- await page.goto(base+'/transaksi/form?id='+fixture.first.id);await expect(page.locator('#form-year')).toHaveAttribute('readonly');await expect(page.locator('#form-year-toggle')).toHaveCount(0);
- await page.locator('#form-year').focus();await page.keyboard.press('ArrowUp');await expect(page.locator('#form-year')).toHaveValue('2026');await expect(page.locator('#employee-nip-toggle')).toBeDisabled();
+ await expect(employeeName).toHaveValue('');
+ await choose('form-month','12');
+ await expect(transactionPeriod).toHaveText('Desember 2026');
+ await page.locator('#form-year').fill('');
+ await expect(transactionPeriod).toHaveText('Periode belum lengkap');
+ await page.locator('#form-year').fill('2027');
+ await expect(transactionPeriod).toHaveText('Desember 2027');
+ await employeeInput.fill(fixture.first.name);
+ await expect(employeeName).toHaveValue('');
+ await page.locator('#employee-nip-options [data-select-value="'+fixture.first.nip+'"]').click();
+ await expect(employeeName).toHaveValue(fixture.first.name);
+ await expect(page.locator('#form-department-selected')).toHaveText('Bagian Cetak Satu');
+ await choose('form-department','PB001');
+ await expect(employeeInput).toHaveValue('');
+ await expect(employeeName).toHaveValue('');
+ await expect(page.locator('#form-department-selected')).toHaveText('Bagian Cetak Dua');
+ await employeeInput.fill(fixture.second.nip);
+ await page.locator('#payroll-hefektif').fill('20');
+ await page.locator('#payroll-hmasuk').fill('22');
+ await expect(results.locator('#calculation-message')).toContainText('tidak boleh melebihi hari efektif');
+
+ await page.goto(base+'/transaksi/form?id='+fixture.first.id);
+ await expect(page.locator('#form-year')).toHaveAttribute('readonly');
+ await expect(page.locator('#form-year-toggle')).toHaveCount(0);
+ await page.locator('#form-year').focus();
+ await page.keyboard.press('ArrowUp');
+ await expect(page.locator('#form-year')).toHaveValue('2026');
+ await expect(page.locator('#employee-nip-toggle')).toBeDisabled();
+ await expect(transactionPeriod).toHaveText('Oktober 2026');
+ await expect(employeeName).toHaveValue(fixture.first.name);
+ await expect(page.locator('#form-department-selected')).toHaveText('Bagian Cetak Satu');
+ for(const [width,height] of [[1600,800],[794,643]]){
+  await page.setViewportSize({width,height});
+  await verifyDesktopCards();
+ }
+ await page.goto(base+'/transaksi/form?id='+fixture.reference.id);
+ for(const field of ['tpenghasilan','tpotongan']){
+  await expect(page.locator('[data-payroll-subtotal="'+field+'"]')).toHaveText(await page.locator('[data-total="'+field+'"]').innerText());
+ }
+ expect(await page.locator('.payroll-ratio').evaluate(meter=>meter.value)).toBe(Number(fixture.reference.numbers.tbersih));
+ await page.screenshot({path:path.join(destination,'payroll-desktop-794.png'),fullPage:true});
+ await page.goto(base+'/transaksi/form?bulan=10&tahun=2026');
+ await page.screenshot({path:path.join(destination,'payroll-new-794.png'),fullPage:true});
+ await expect(page.getByRole('button',{name:'Simpan penghasilan',exact:true})).toBeInViewport();
+ await page.goto(base+'/transaksi/form?id='+fixture.reference.id);
+ for(const width of [360,390]){
+  await page.setViewportSize({width,height:800});
+  await noOverflow();
+  await expect(income.getByLabel('Gaji pokok',{exact:true})).toHaveCSS('font-size','15px');
+  const cards=[context,attendance,income,deductions,payrollSummary];
+  for(let i=1;i<cards.length;i++){
+   const previous=await cards[i-1].boundingBox(),current=await cards[i].boundingBox();
+   expect(current.y).toBeGreaterThanOrEqual(previous.y+previous.height);
+  }
+  if(width===390)await page.screenshot({path:path.join(destination,'payroll-results-mobile.png'),fullPage:true});
+ }
+
+ await page.setViewportSize({width:1600,height:1000});
  const types=['slip_karyawan','slip_bagian','rekap_bagian','rekap_periode','rekap_periode_bagian','absensi','gapok'];
  for(const type of types){
   await page.goto(base+'/laporan?type='+type);
@@ -114,8 +211,8 @@ module.exports=async function verifyLayout(page,base,fixture,output){
   await page.setViewportSize({width,height:900});
   await page.goto(base+'/transaksi/form');await noOverflow();
   const positions=await page.locator('.context-field').evaluateAll(elements=>elements.map(element=>element.getBoundingClientRect().y));
-  if(width<768)for(let i=1;i<positions.length;i++)expect(positions[i]).toBeGreaterThan(positions[i-1]);
-  else if(width<1200){expect(positions[0]).toBe(positions[1]);expect(positions[2]).toBe(positions[3]);}
+  expect(positions[0]).toBe(positions[1]);
+  for(let i=2;i<positions.length;i++)expect(positions[i]).toBeGreaterThan(positions[i-1]);
   for(const id of ['form-month','form-department','employee-nip']){
    const toggle=page.locator('#'+id+'-toggle');await toggle.scrollIntoViewIfNeeded();await toggle.click();
    const menu=page.locator('#'+id+'-options');await expect(menu).toBeVisible();

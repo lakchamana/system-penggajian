@@ -40,7 +40,13 @@ final class PayrollController extends Controller
         $statement = $db->prepare("SELECT COUNT(*) AS n,COALESCE(SUM(p.tpenghasilan),0) AS gross,COALESCE(SUM(p.tpotongan),0) AS deductions,COALESCE(SUM(p.tbersih),0) AS net $join WHERE $where"); $statement->execute($params); $summary = $statement->fetch();
         $page = max(1, min(1000000, is_scalar($_GET['page'] ?? 1) ? (int)($_GET['page'] ?? 1) : 1)); $offset = ($page - 1) * 25;
         $statement = $db->prepare("SELECT p.*,$employeeName AS nama,$departmentName AS nama_bagian $join WHERE $where ORDER BY p.nip,p.id LIMIT 25 OFFSET $offset"); $statement->execute($params);
-        $this->view('payroll-list', ['title' => 'Transaksi Penghasilan', 'section' => 'Transaksi', 'period' => $period, 'departments' => $repo->departments(), 'rows' => $statement->fetchAll(), 'page' => $page, 'search' => $search, 'searchOptions' => $repo->employeeOptions(), 'summary' => $summary, 'error' => $error]);
+        $resultsOnly = $_SERVER['REQUEST_METHOD'] === 'GET' && $this->ajax() && ($_GET['fragment'] ?? null) === 'list';
+        $this->view('payroll-list', [
+            'title' => 'Transaksi Penghasilan', 'section' => 'Transaksi', 'period' => $period,
+            'departments' => $resultsOnly ? [] : $repo->departments(), 'rows' => $statement->fetchAll(),
+            'page' => $page, 'search' => $search, 'searchOptions' => $resultsOnly ? [] : $repo->employeeOptions(),
+            'summary' => $summary, 'error' => $error, 'resultsOnly' => $resultsOnly,
+        ], !$resultsOnly);
     }
 
     public function form(): void
@@ -70,6 +76,9 @@ final class PayrollController extends Controller
                 $outcome = (new PayrollWorkflow())->save($_POST);
                 if ($outcome['saved'] !== false) {
                     $redirect = url('transaksi/form', ['id' => $outcome['saved']]);
+                    if ($this->ajax() && !$id && ($_POST['presentation'] ?? null) === 'modal') {
+                        json_response(['saved' => true, 'redirect' => $redirect]);
+                    }
                     if (!$outcome['calculation']['unchanged']) flash('success', 'Penghasilan berhasil disimpan.');
                     if ($this->ajax()) json_response(['saved' => true, 'redirect' => $redirect]);
                     redirect($redirect);
@@ -90,12 +99,13 @@ final class PayrollController extends Controller
                 http_response_code($status);
             }
         }
+        $inModal = !$isPost && !$id && $this->ajax() && ($_GET['fragment'] ?? null) === 'form';
         $this->view('payroll-form', [
             'title' => $id ? 'Rincian Penghasilan' : 'Transaksi Baru', 'section' => 'Transaksi', 'values' => $values,
             'id' => $id, 'error' => $error, 'feedback' => $feedback, 'confirmationToken' => $confirmationToken,
             'snapshot' => $snapshot, 'departments' => $repo->departments(), 'employees' => $repo->employeeOptions(), 'employeeName' => $before['nama'] ?? '',
-            'department' => $before['kd_bagian'] ?? ($values['bagian'] ?? $period['bagian']), 'before' => $before,
-        ]);
+            'department' => $before['kd_bagian'] ?? ($values['bagian'] ?? $period['bagian']), 'before' => $before, 'inModal' => $inModal,
+        ], !$inModal);
     }
 
     public function employees(): void

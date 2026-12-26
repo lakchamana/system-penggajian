@@ -6,6 +6,7 @@ $isEmployeeSlip=$isEmployee && $currentPath==='/karyawan/slip';
 $hasEmployeeSlip=$isEmployeeSlip && !empty($rows);
 $isEmptyEmployeeSlip=$isEmployeeSlip && isset($rows) && !$rows && empty($error);
 $isSlipReport=$currentPath==='/laporan' && ($isSlip??false);
+$isPayrollForm=$template==='payroll-form';
 $masterLinks=[
  'bagian'=>'Data Bagian',
  'tunj_konsumsi'=>'Data Konsumsi',
@@ -45,12 +46,14 @@ $navGroups=[
  'laporan'=>['Laporan','chart',array_map(static fn($key,$label)=>['label'=>$label,'path'=>'laporan','query'=>['type'=>$key],'active'=>$currentPath==='/laporan'&&$selectedReport===$key],array_keys($reportLinks),array_values($reportLinks))],
 ];
 $flashMessages=$_SESSION['flash']??[];unset($_SESSION['flash']);
+$brandLogo=url('public/assets/mutiara-hikmah-slip.jpg');
 ?>
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="app-base-path" content="<?=e(app_base_path())?>"><meta name="csrf-token" content="<?=e(csrf_token())?>"><meta name="theme-color" content="#0B6B43"><title><?=e($title??'Penggajian')?> · Mutiara Hikmah</title><link rel="icon" type="image/svg+xml" href="<?=e(url('public/assets/brand.svg'))?>"><link rel="stylesheet" href="<?=e(url('public/assets/vendor/bootstrap.min.css'))?>"><link rel="stylesheet" href="<?=e(url('public/assets/app.css',['v'=>(string)filemtime(BASE_PATH.'/public/assets/app.css')]))?>"><?php if($isEmployee || $currentPath==='/akun-karyawan'):?><link rel="stylesheet" href="<?=e(url('public/assets/employee.css',['v'=>(string)filemtime(BASE_PATH.'/public/assets/employee.css')]))?>"><?php endif;?><?php if($isEmployeeSlip || $isSlipReport):?><link rel="stylesheet" href="<?=e(url('public/assets/slip.css',['v'=>(string)filemtime(BASE_PATH.'/public/assets/slip.css')]))?>"><?php endif;?></head><body>
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="app-base-path" content="<?=e(app_base_path())?>"><meta name="csrf-token" content="<?=e(csrf_token())?>"><meta name="theme-color" content="#0B6B43"><title><?=e($title??'Penggajian')?> · Mutiara Hikmah</title><link rel="icon" type="image/jpeg" href="<?=e($brandLogo)?>"><link rel="stylesheet" href="<?=e(url('public/assets/vendor/bootstrap.min.css'))?>"><link rel="stylesheet" href="<?=e(url('public/assets/app.css',['v'=>(string)filemtime(BASE_PATH.'/public/assets/app.css')]))?>"><?php if($isEmployee || $currentPath==='/akun-karyawan'):?><link rel="stylesheet" href="<?=e(url('public/assets/employee.css',['v'=>(string)filemtime(BASE_PATH.'/public/assets/employee.css')]))?>"><?php endif;?><?php if($isEmployeeSlip || $isSlipReport):?><link rel="stylesheet" href="<?=e(url('public/assets/slip.css',['v'=>(string)filemtime(BASE_PATH.'/public/assets/slip.css')]))?>"><?php endif;?></head><body<?=$isPayrollForm?' class="payroll-page"':''?>>
 <a class="skip-link" href="#main-content">Lewati navigasi</a>
+<?php if(!$isPayrollForm):?>
 <button class="sidebar-overlay" aria-label="Tutup navigasi" data-sidebar-close></button>
 <aside class="sidebar" id="sidebar" aria-label="Navigasi utama">
- <a href="<?=e(url($portal->homePath()))?>" class="brand"><span class="brand-mark"><?=icon('leaf')?></span><span>MUTIARA<span class="brand-sub">SISTEM PENGGAJIAN</span></span></a>
+ <a href="<?=e(url($portal->homePath()))?>" class="brand" aria-label="Mutiara Hikmah, Sistem Penggajian"><img class="brand-mark" src="<?=e($brandLogo)?>" alt="" width="46" height="46"><span>MUTIARA<span class="brand-sub">SISTEM PENGGAJIAN</span></span></a>
  <div class="nav-caption">RUANG KERJA</div>
  <nav class="main-nav" aria-label="Ruang kerja">
  <?php if($isEmployee):?>
@@ -74,11 +77,12 @@ $flashMessages=$_SESSION['flash']??[];unset($_SESSION['flash']);
 </aside>
 <div class="sidebar-resizer" id="sidebar-resizer" role="separator" tabindex="0" aria-label="Atur lebar sidebar" aria-controls="sidebar" aria-orientation="vertical" aria-valuemin="260" aria-valuemax="400" aria-valuenow="260" aria-valuetext="260 piksel" title="Geser untuk mengatur lebar sidebar. Gunakan panah kiri/kanan, atau klik dua kali untuk ukuran awal." hidden><span aria-hidden="true"></span></div>
 <div class="app-main<?=$isEmptyEmployeeSlip?' employee-slip-empty':''?>"><header class="topbar"><div class="breadcrumb-area"><button class="mobile-menu icon-button" data-sidebar-toggle aria-label="Buka navigasi" aria-controls="sidebar" aria-expanded="false"><?=icon('menu')?></button><span>Ruang kerja</span><?=icon('chevron')?><strong><?=e($navigationSection)?></strong></div><div class="topbar-right"><span class="local-badge"><span></span> Aplikasi lokal</span><span class="topbar-divider"></span><div class="user-chip"><span class="avatar"><?=e(mb_strtoupper(mb_substr($_SESSION['user']['name']??'P',0,1)))?></span><span><strong><?=e($_SESSION['user']['name']??'Petugas')?></strong><small><?=$isEmployee?'Karyawan':'Superadmin'?></small></span></div></div></header>
-<main id="main-content" class="main-content">
+<?php endif;?>
+<main id="main-content" class="<?=$isPayrollForm?'payroll-page-content':'main-content'?>">
 <?php foreach($flashMessages as $message):?><div class="alert alert-<?=e($message['type'])?> alert-dismissible fade show" role="status"><?=e($message['message'])?><button class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button></div><?php endforeach;?>
 <?=$content?>
-<?php if(!$isEmployeeSlip):?><footer class="page-footer"><span>© <?=date('Y')?> Yayasan Mutiara Hikmah</span><span>Dikelola dengan cermat, untuk setiap penghasilan.</span></footer><?php endif;?>
-</main></div>
+<?php if(!$isEmployeeSlip && !$isPayrollForm):?><footer class="page-footer"><span>© <?=date('Y')?> Yayasan Mutiara Hikmah</span><span>Dikelola dengan cermat, untuk setiap penghasilan.</span></footer><?php endif;?>
+</main><?php if(!$isPayrollForm):?></div><?php endif;?>
 <script src="<?=e(url('public/assets/vendor/bootstrap.bundle.min.js'))?>" defer></script><?php if(!$isEmployee):?><script src="<?=e(url('public/assets/vendor/chart.umd.min.js'))?>" defer></script><?php endif;?><?php require __DIR__.'/feedback.php'; ?><script src="<?=e(url('public/assets/feedback.js',['v'=>(string)filemtime(BASE_PATH.'/public/assets/feedback.js')]))?>" defer></script><script src="<?=e(url('public/assets/app.js',['v'=>(string)filemtime(BASE_PATH.'/public/assets/app.js')]))?>" defer></script>
 <script src="<?=e(url('public/assets/sidebar.js',['v'=>(string)filemtime(BASE_PATH.'/public/assets/sidebar.js')]))?>" defer></script>
 <?php if($hasEmployeeSlip || $isSlipReport):?><script src="<?=e(url('public/assets/slip.js',['v'=>(string)filemtime(BASE_PATH.'/public/assets/slip.js')]))?>" defer></script><?php endif;?>

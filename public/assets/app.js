@@ -1,13 +1,15 @@
 'use strict';
 const appUrl = path => (document.querySelector('meta[name=app-base-path]')?.content ?? '') + '/' + path.replace(/^\/+/, '');
 const rupiah = value => {const s=String(value??'0').split('.')[0];return `${s.startsWith('-')?'-':''}Rp ${s.replace('-','').replace(/\B(?=(\d{3})+(?!\d))/g,'.')}`;};
-const numberInputs=new Map();
+const numberInputs=new WeakMap();
 const invalidNumberPaste=new WeakSet();
 const groupInteger=value=>value.replace(/\B(?=(\d{3})+(?!\d))/g,'.');
 const inputInteger=(input,value)=>numberInputs.get(input)?.test(value)?value.replace(/\./g,''):null;
 const setNumberInputValue=(input,value)=>{const text=String(value??'');const raw=inputInteger(input,text);const formatted=raw===null?text:groupInteger(raw);if(input.value!==formatted)input.value=formatted;if(numberInputs.has(input)&&!invalidNumberPaste.has(input)&&(text===''||raw!==null))input.setCustomValidity('');};
-// Format integers as strings so 18-digit amounts never pass through floating point.
-document.querySelectorAll('input[inputmode="numeric"]:not([data-year-control])').forEach(input=>{
+function initializeNumericControls(root){
+ // Format integers as strings so 18-digit amounts never pass through floating point.
+ const controlsByForm=new Map();
+ root.querySelectorAll('input[inputmode="numeric"]:not([data-year-control])').forEach(input=>{
  const signed=input.pattern.startsWith('-?');const sign=signed?'-?':'';
  const pattern=sign+'(?:[0-9]{1,18}|[0-9]{1,3}(?:\\.[0-9]{3}){1,5})';
  numberInputs.set(input,new RegExp('^'+pattern+'$'));input.pattern=pattern;input.maxLength=24;input.dataset.numberFormat='';
@@ -43,17 +45,23 @@ document.querySelectorAll('input[inputmode="numeric"]:not([data-year-control])')
  input.addEventListener('compositionend',()=>input.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText'})));
  input.form?.addEventListener('reset',()=>setTimeout(()=>{invalidNumberPaste.delete(input);setNumberInputValue(input,input.value);validate();},0));
  setNumberInputValue(input,input.value);validate();
-});
-// Year controls remain editable and never use monetary grouping separators.
-document.querySelectorAll('[data-year-control]').forEach(input=>{
+ if(input.form){
+  const controls=controlsByForm.get(input.form)??[];
+  controls.push(input);controlsByForm.set(input.form,controls);
+ }
+ });
+ // Year controls remain editable and never use monetary grouping separators.
+ root.querySelectorAll('[data-year-control]').forEach(input=>{
  const validate=()=>{const value=input.value;input.setCustomValidity(value===''||(/^\d{4}$/.test(value)&&Number(value)>=1900&&Number(value)<=9999)?'':'Tahun harus berupa 4 digit antara 1900 dan 9999.');};
  input.addEventListener('input',validate);input.addEventListener('blur',validate);
  input.form?.addEventListener('reset',()=>setTimeout(validate,0));validate();
-});
-// Keep the visible separators while both native submissions and AJAX use raw integers.
-new Set(Array.from(numberInputs.keys(),input=>input.form).filter(Boolean)).forEach(form=>form.addEventListener('formdata',event=>{
- for(const input of numberInputs.keys()){if(input.form!==form||!event.formData.has(input.name))continue;const raw=inputInteger(input,input.value);if(raw!==null)event.formData.set(input.name,raw);}
-}));
+ });
+ // Keep the visible separators while both native submissions and AJAX use raw integers.
+ for(const [form,controls] of controlsByForm)form.addEventListener('formdata',event=>{
+  for(const input of controls){if(!event.formData.has(input.name))continue;const raw=inputInteger(input,input.value);if(raw!==null)event.formData.set(input.name,raw);}
+ });
+}
+initializeNumericControls(document);
 document.querySelectorAll('[data-sidebar-toggle]').forEach(button=>button.addEventListener('click',()=>{const open=document.body.classList.toggle('sidebar-open');button.setAttribute('aria-expanded',String(open));}));
 document.querySelectorAll('[data-sidebar-close]').forEach(button=>button.addEventListener('click',()=>{document.body.classList.remove('sidebar-open');document.querySelector('[data-sidebar-toggle]')?.setAttribute('aria-expanded','false');}));
 document.addEventListener('keydown',event=>{if(event.key==='Escape')document.querySelector('[data-sidebar-close]')?.click();});
@@ -61,12 +69,14 @@ document.querySelectorAll('[data-auto-submit]').forEach(input=>input.addEventLis
 document.querySelectorAll('[data-password-toggle]').forEach(button=>{
  const input=document.getElementById(button.dataset.passwordToggle);
  if(!input)return;
+ const fieldLabel=input.labels?.[0]?.textContent.trim().toLocaleLowerCase('id')||'kata sandi';
+ button.setAttribute('aria-label','Tampilkan '+fieldLabel);
  button.hidden=false;
  button.addEventListener('click',()=>{
   const visible=input.type==='password';
   input.type=visible?'text':'password';
   button.toggleAttribute('data-password-visible',visible);
-  button.setAttribute('aria-label',visible?'Sembunyikan kata sandi':'Tampilkan kata sandi');
+  button.setAttribute('aria-label',(visible?'Sembunyikan ':'Tampilkan ')+fieldLabel);
  });
 });
 const consumptionSearch=document.querySelector('[data-consumption-search]');
@@ -100,10 +110,18 @@ document.querySelectorAll('[data-report-range]').forEach(input=>input.addEventLi
 const dropdownSync=new WeakMap();
 const syncDropdown=control=>dropdownSync.get(control)?.();
 // Resolve payroll identity locally; a search query is never a selected NIP.
-const payrollEmployeeSelection=(()=>{
- const input=document.querySelector('[data-payroll-employee]');
+function initializePayrollEmployee(root){
+ const input=root.querySelector('[data-payroll-employee]');
  if(!input||input.readOnly)return null;
- const form=input.form,department=form.querySelector('[name=bagian]'),name=document.getElementById('employee-name');
+ const form=input.form;
+ const department=form.querySelector('#form-department'),name=form.querySelector('#employee-name');
+ const month=form.querySelector('#form-month'),year=form.querySelector('#form-year');
+ const periodLabel=form.querySelector('[data-context-period]');
+ const syncPeriod=()=>{
+  periodLabel.textContent=year.validity.valid
+   ? month.selectedOptions[0].textContent.trim()+' '+year.valueAsNumber
+   : 'Periode belum lengkap';
+ };
  const employees=Array.from(input.list?.options??[]);
  const matches=option=>!department.value||option.dataset.department===department.value;
  const selected=()=>employees.find(option=>option.value===input.value&&matches(option));
@@ -117,12 +135,18 @@ const payrollEmployeeSelection=(()=>{
   if(input.value&&!selected()){input.value='';input.dispatchEvent(new Event('input',{bubbles:true}));}
   sync();syncDropdown(input);
  });
- form.addEventListener('reset',()=>setTimeout(sync,0));sync();
+ month.addEventListener('change',syncPeriod);
+ year.addEventListener('input',syncPeriod);
+ form.addEventListener('reset',()=>setTimeout(()=>{sync();syncPeriod();},0));
+ sync();
+ syncPeriod();
  return {matches,isValid:()=>Boolean(selected())};
-})();
+}
 // All choices share the dashboard dropdown; original controls still submit and validate.
-if(window.bootstrap?.Dropdown){
- document.querySelectorAll('select:not([multiple]),input[list]').forEach((control,index)=>{
+function initializeDropdowns(root,payrollEmployeeSelection){
+ const dispose=[];
+ if(!window.bootstrap?.Dropdown)return ()=>{};
+ root.querySelectorAll('select:not([multiple]),input[list]').forEach((control,index)=>{
   const editable=control.matches('input');const options=Array.from(editable?control.list?.options??[]:control.options);
   const payrollContext=Boolean(control.closest('.payroll-context')),payrollEmployee=control.hasAttribute('data-payroll-employee');
   const employeeDropdown=control.hasAttribute('data-employee-dropdown'),sizedMenu=payrollContext||employeeDropdown;
@@ -204,7 +228,7 @@ if(window.bootstrap?.Dropdown){
    control.addEventListener('focus',()=>{if(!skipFocusOpen&&!control.disabled&&!control.readOnly)dropdown.show();});
    control.addEventListener('click',event=>{event.stopPropagation();if(!control.disabled&&!control.readOnly)dropdown.show();});
    control.addEventListener('input',event=>{if(event.isTrusted&&!control.readOnly&&!control.disabled){dropdown.show();filter(control.value);}});
-   control.addEventListener('keydown',event=>{focusOption(event);if(event.key==='Escape'){event.preventDefault();dropdown.hide();}});
+   control.addEventListener('keydown',event=>{focusOption(event);if(event.key==='Escape'&&menu.classList.contains('show')){event.preventDefault();event.stopPropagation();dropdown.hide();}});
    if(employeeDropdown){
     control.addEventListener('input',sync);
     control.addEventListener('keydown',event=>{if(event.key==='Enter'&&menu.classList.contains('show')){event.preventDefault();const entry=entries.find(entry=>!entry.item.hidden&&!entry.button.disabled);if(entry)choose(entry.option);}});
@@ -221,10 +245,15 @@ if(window.bootstrap?.Dropdown){
    control.hidden=true;
   }
   control.addEventListener('change',sync);control.form?.addEventListener('reset',()=>setTimeout(sync,0));
-  new MutationObserver(sync).observe(control,{attributes:true,attributeFilter:['disabled','required','readonly']});
+  const observer=new MutationObserver(sync);
+  observer.observe(control,{attributes:true,attributeFilter:['disabled','required','readonly']});
+  dispose.push(()=>{observer.disconnect();dropdown.dispose();});
   dropdownSync.set(control,sync);sync();toggle.hidden=false;
  });
+ return ()=>dispose.forEach(cleanup=>cleanup());
 }
+const payrollEmployeeSelection=initializePayrollEmployee(document);
+initializeDropdowns(document,payrollEmployeeSelection);
 const dashData=document.getElementById('dashboard-data');
 if(dashData&&window.Chart){
  const data=JSON.parse(dashData.textContent);const font={family:"'Segoe UI',Arial,sans-serif",size:14};

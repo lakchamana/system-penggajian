@@ -27,6 +27,9 @@ async function masterForm(page,month='4'){
  await page.locator('#payroll-hefektif').fill('21');
  await page.locator('#payroll-hmasuk').fill('21');
  await expect(page.locator('[data-total="tpenghasilan"]')).toHaveText('Rp 2.420.000');
+ await expect(page.locator('[data-payroll-subtotal="tpenghasilan"]')).toHaveText('Rp 2.420.000');
+ await expect(page.locator('[data-payroll-subtotal="tpotongan"]')).toHaveText(await page.locator('[data-total="tpotongan"]').innerText());
+ expect(await page.locator('.payroll-ratio').evaluate(meter=>meter.max)).toBe(2420000);
 }
 async function transactionCount(page,month='4'){
  const response=await page.request.get(`/transaksi?bulan=${month}&tahun=2033&bagian=${QA_DEPARTMENT}&q=${QA_NIP}`);
@@ -57,7 +60,7 @@ test.describe.serial('Accounting validation, confirmation and feedback',()=>{
   await page.getByLabel('Kata sandi',{exact:true}).fill('Qa!Payroll-2026-Local');
   await page.getByRole('button',{name:'Masuk ke ruang kerja',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Dashboard Penggajian.'})).toBeVisible();
-  await dismissFeedback(page);
+  await expect(modal(page)).toBeHidden();
   const fixture=await page.request.get('/api/karyawan?q='+QA_NIP);
   expect(fixture.status()).toBe(200);
   expect((await fixture.json()).employees.some(employee=>employee.nip===QA_NIP&&employee.kd_bagian===QA_DEPARTMENT),'Use only the reserved QA employee').toBe(true);
@@ -170,7 +173,7 @@ test.describe.serial('Accounting validation, confirmation and feedback',()=>{
  test('corrected attendance previews current rates and changes the record only after confirmation',async({page})=>{
   await page.goto(`/transaksi?bulan=10&tahun=2026&bagian=${QA_DEPARTMENT}&q=${QA_NIP}`);
   await page.getByRole('link',{name:`Ubah transaksi ${QA_NIP}`,exact:true}).click();
-  await page.getByText('Dasar perhitungan dan sumber tarif',{exact:true}).click();
+  await page.getByText('Dasar perhitungan & sumber tarif',{exact:true}).click();
   await expect(page.locator('#rate-sources')).toContainText('Tarif saat transaksi disimpan');
   await expect(page.locator('#rate-sources')).toContainText('Rp 20.000');
   let writes=0;page.on('request',request=>{if(new URL(request.url()).pathname==='/transaksi/form'&&request.method()==='POST')writes++;});

@@ -61,6 +61,8 @@ function icon(string $name, string $class = ''): string {
         'chevron'=>'<path d="m9 5 7 7-7 7"/>', 'chevron-down'=>'<path d="m6 9 6 6 6-6"/>',
         'search'=>'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',
         'calendar'=>'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M16 3v4M8 3v4M3 11h18m-12 4h.01M12 15h.01M16 15h.01"/>',
+        'calendar-check'=>'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M16 3v4M8 3v4M3 10h18m-12 5 2 2 4-4"/>',
+        'arrow-left'=>'<path d="M20 12H4m6-6-6 6 6 6"/>',
         'arrow-up'=>'<path d="m7 14 10-10M7 4h10v10M4 20h16"/>', 'arrow-right'=>'<path d="M4 12h16m-6-6 6 6-6 6"/>',
         'check'=>'<path d="m5 12 4 4L19 6"/>',
         'shield'=>'<path d="m12 3 8 4v5c0 5-8 9-8 9s-8-4-8-9V7z"/><path d="m8 12 3 3 5-6"/>',
