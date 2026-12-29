@@ -128,32 +128,44 @@ final class MasterController extends Controller {
         $departmentQuery = 'SELECT kd_bagian,nama_bagian FROM bagian ORDER BY kd_bagian';
         $error = null;
         $submitted = null;
+        $departmentInput = ['department'=>'', 'rate'=>''];
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $this->validateCsrf();
             $rate = $_POST['rate'] ?? null;
             $selected = $_POST['departments'] ?? [];
-            $submitted = [
-                'rate' => is_string($rate) ? $rate : '',
-                'departments' => array_values(array_filter((array)$selected, 'is_string')),
-            ];
+            $department = $_POST['department'] ?? null;
+            $action = $_POST['action'] ?? 'save_policy';
+            if ($action === 'complete_department_rate') {
+                $departmentInput = ['department'=>is_string($department) ? $department : '', 'rate'=>is_string($rate) ? $rate : ''];
+            } else {
+                $submitted = ['rate'=>is_string($rate) ? $rate : '', 'departments'=>array_values(array_filter((array)$selected, 'is_string'))];
+            }
             $db->beginTransaction();
             try {
                 $codes = $db->query($departmentQuery . ' FOR UPDATE')->fetchAll(\PDO::FETCH_COLUMN);
                 if (!is_string($rate) || !preg_match('/^[0-9]{1,18}$/D', $rate)) {
                     throw new \InvalidArgumentException('Masukkan tarif konsumsi dalam rupiah, maksimal 18 digit.');
                 }
-                if (!is_array($selected) || array_filter($selected, 'is_string') !== $selected || array_diff($selected, $codes)) {
-                    throw new \InvalidArgumentException('Pilih bagian yang tersedia di daftar.');
-                }
-                $next = [
-                    'rate' => bcadd($rate, '0', 0),
-                    'departments' => array_values(array_intersect($codes, $selected)),
-                ];
                 $previous = ConsumptionPolicy::load($db, true);
-                if ($previous !== $next) {
-                    ConsumptionPolicy::save($db, $next);
-                    $this->audit('update', 'app_settings', ConsumptionPolicy::KEY, $previous, $next);
+                $rate = bcadd($rate, '0', 0);
+                if ($action === 'complete_department_rate') {
+                    if ($previous !== null) throw new \InvalidArgumentException('Tarif konsumsi terpusat sudah aktif.');
+                    if (!is_string($department) || !in_array($department, $codes, true)) {
+                        throw new \InvalidArgumentException('Pilih bagian yang tersedia di daftar.');
+                    }
+                    $this->completeConsumptionRate($db, $department, $rate);
+                } elseif ($action === 'save_policy') {
+                    if (!is_array($selected) || array_filter($selected, 'is_string') !== $selected || array_diff($selected, $codes)) {
+                        throw new \InvalidArgumentException('Pilih bagian yang tersedia di daftar.');
+                    }
+                    $next = ['rate'=>$rate, 'departments'=>array_values(array_intersect($codes, $selected))];
+                    if ($previous !== $next) {
+                        ConsumptionPolicy::save($db, $next);
+                        $this->audit('update', 'app_settings', ConsumptionPolicy::KEY, $previous, $next);
+                    }
+                } else {
+                    throw new \InvalidArgumentException('Tindakan pengaturan tarif tidak dikenal.');
                 }
                 $db->commit();
                 flash('success', 'Tarif konsumsi sudah disimpan.');
@@ -166,16 +178,38 @@ final class MasterController extends Controller {
         }
 
         $policy = ConsumptionPolicy::load($db);
+        $rates = $policy === null
+            ? $db->query('SELECT b.kd_bagian,b.nama_bagian,t.jumlah FROM bagian b LEFT JOIN tunj_konsumsi t ON t.kd_bagian=b.kd_bagian ORDER BY b.kd_bagian')->fetchAll()
+            : [];
         $this->view('consumption', [
             'title' => 'Data Konsumsi',
             'section' => 'Master',
             'error' => $error,
             'form' => $submitted ?? $policy ?? ['rate' => '', 'departments' => []],
+            'departmentForm' => $departmentInput,
             'departments' => $db->query($departmentQuery)->fetchAll(),
-            'legacyRates' => $policy === null
-                ? $db->query('SELECT t.kd_bagian,b.nama_bagian,t.jumlah FROM tunj_konsumsi t LEFT JOIN bagian b ON b.kd_bagian=t.kd_bagian ORDER BY t.kd_bagian')->fetchAll()
-                : [],
+            'legacyRates' => $rates,
+            'missingRates' => array_filter($rates, static fn(array $row): bool => $row['jumlah'] === null),
         ]);
+    }
+
+    private function completeConsumptionRate(PDO $db, string $department, string $rate): void
+    {
+        $statement = $db->prepare('SELECT * FROM tunj_konsumsi WHERE kd_bagian=? FOR UPDATE');
+        $statement->execute([$department]);
+        $before = $statement->fetch();
+        if ($before && $before['jumlah'] !== null) {
+            if ((string)$before['jumlah'] === $rate) return;
+            throw new \InvalidArgumentException('Bagian ini sudah memiliki tarif. Muat ulang Data Konsumsi.');
+        }
+        if ($before) {
+            $id = (string)$before['id'];
+            $db->prepare('UPDATE tunj_konsumsi SET jumlah=? WHERE id=?')->execute([$rate, $id]);
+        } else {
+            $db->prepare('INSERT INTO tunj_konsumsi(kd_bagian,jumlah) VALUES(?,?)')->execute([$department, $rate]);
+            $id = $db->lastInsertId();
+        }
+        $this->audit($before ? 'update' : 'create', 'tunj_konsumsi', $id, $before ?: null, ['kd_bagian'=>$department, 'jumlah'=>$rate]);
     }
 
     private function find(array $meta,int $id): array|false {if(!isset($meta['table']))throw new \InvalidArgumentException('Modul tidak valid.');$table=$meta['table'];$q=Database::connection()->prepare("SELECT * FROM `$table` WHERE id=? FOR UPDATE");$q->execute([$id]);return $q->fetch();}

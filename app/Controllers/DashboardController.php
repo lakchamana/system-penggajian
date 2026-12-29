@@ -5,6 +5,8 @@ use App\Core\{Controller,Database};
 use App\Services\PayrollRepository;
 use App\Domain\PayrollFields;
 final class DashboardController extends Controller {
+    private const MIGRATION_EXCEPTION_START = 202607;
+
     public function index(): void {
         $db=Database::connection();$repo=new PayrollRepository();$period=$repo->period();[$where,$params]=$repo::scope($period);
         $sums=implode(',',array_map(static fn($c)=>"COALESCE(SUM(p.`$c`),0) AS `$c`",array_keys(PayrollFields::numeric())));
@@ -39,17 +41,35 @@ final class DashboardController extends Controller {
     }
     public function migration(): void {
         $db=Database::connection();
-        $trace=new \App\Services\LegacyMigrationTrace($db);$migrationTrace=$trace->overview();
+        $trace=new \App\Services\LegacyMigrationTrace($db);
+        $allExceptions=($_GET['pengecualian']??null)==='semua';
+        $migrationTrace=$trace->overview($allExceptions ? null : self::MIGRATION_EXCEPTION_START);
         $requested=$_GET['nip']??'';$employeeQuery=is_string($requested)?trim($requested):'';
         $employeeTrace=$employeeQuery!==''?$trace->employee($employeeQuery):null;$employeeMatches=[];
         if($employeeQuery!=='' && !$employeeTrace)foreach($migrationTrace['employees'] as $employee)if(mb_stripos((string)$employee['nip'],$employeeQuery)!==false || mb_stripos((string)$employee['nama'],$employeeQuery)!==false)$employeeMatches[]=$employee;
         $this->view('migration',['title'=>'Data & Migrasi','section'=>'Sistem','migrationTrace'=>$migrationTrace,'employeeTrace'=>$employeeTrace,'employeeQuery'=>$employeeQuery,'employeeMatches'=>$employeeMatches,'runs'=>$migrationTrace['runs'],'tables'=>$migrationTrace['tables']]);
     }
     public function archive(): void {
-        $db=Database::connection();$table=(string)($_GET['table']??'');$q=$db->prepare('SELECT * FROM legacy_tables WHERE table_name=?');$q->execute([$table]);$metadata=$q->fetch();
+        $db=Database::connection();$requested=$_GET['table']??'';$table=is_string($requested)?$requested:'';
+        $q=$db->prepare('SELECT * FROM legacy_tables WHERE table_name=?');$q->execute([$table]);$metadata=$q->fetch();
         if(!$metadata){http_response_code(404);$this->view('error',['errorMessage'=>'Tabel arsip tidak ditemukan.']);return;}
-        $page=max(1,(int)($_GET['page']??1));$offset=($page-1)*25;
-        $q=$db->prepare("SELECT source_ordinal,payload FROM legacy_records WHERE table_name=? ORDER BY source_ordinal LIMIT 25 OFFSET $offset");$q->execute([$table]);
-        $this->view('archive',['title'=>'Arsip '.$table,'section'=>'Data & Migrasi','metadata'=>$metadata,'rows'=>$q->fetchAll(),'page'=>$page]);
+        $maxPage=max(1,(int)ceil((int)$metadata['row_count']/25));
+        $page=min($maxPage,filter_var($_GET['page']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]) ?: 1);
+        $ordinal=isset($_GET['baris']) ? filter_var($_GET['baris'], FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]) : null;
+        $offset=($page-1)*25;
+        if ($ordinal !== null) {
+            $q=$db->prepare('SELECT source_ordinal,payload,row_sha256 FROM legacy_records WHERE table_name=? AND source_ordinal=?');
+            $q->execute([$table,$ordinal]);
+        } else {
+            $q=$db->prepare("SELECT source_ordinal,payload,row_sha256 FROM legacy_records WHERE table_name=? ORDER BY source_ordinal LIMIT 25 OFFSET $offset");
+            $q->execute([$table]);
+        }
+        $rows=$q->fetchAll();
+        if ($ordinal !== null && !$rows) {
+            http_response_code(404);
+            $this->view('error',['errorMessage'=>'Baris arsip tidak ditemukan.']);
+            return;
+        }
+        $this->view('archive',['title'=>'Arsip '.$table,'section'=>'Data & Migrasi','metadata'=>$metadata,'rows'=>$rows,'page'=>$page,'ordinal'=>$ordinal]);
     }
 }

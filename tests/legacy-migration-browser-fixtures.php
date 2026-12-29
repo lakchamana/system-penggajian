@@ -30,11 +30,14 @@ try{
         $second=$t['rows'][0];$second['nip']=str_pad('00002',15);$second['id']='8';$second['nama']=str_pad('Karyawan Uji Kedua',30);$second['kd_bagian']='Q0002';$t['rows'][]=$second;
     });
     changeTable($export,'bagian',static function(&$t){$second=$t['rows'][0];$second['kd_bagian']='Q0002';$second['nama_bagian']=str_pad('Bagian Uji Kedua',20);$t['rows'][]=$second;});
-    changeTable($export,'penghasilan',static function(&$t){$second=$t['rows'][0];$second['nip']=str_pad('00002',15);$second['bulan']='12';$second['tahun']='2024';$second['cash_bon']='-1';$second['lain1']=null;$t['rows'][]=$second;});
+    changeTable($export,'penghasilan',static function(&$t){
+        $second=$t['rows'][0];$second['nip']=str_pad('00002',15);$second['bulan']='12';$second['tahun']='2024';$second['cash_bon']='-1';$second['lain1']=null;$t['rows'][]=$second;
+        $t['rows'][]=array_replace($second, ['nip'=>'00009']);
+    });
     changeTable($export,'p_lunak',static function(&$t){$t['rows'][0]['jumlah']='-987654321';});
     changeTable($export,'p_bjbs',static function(&$t){$t['rows'][0]['jumlah']=null;});
     $migration=new LegacyMigration($db);$first=$migration->run($export);
-    if($first['status']!=='verified')throw new RuntimeException('Fixture awal tidak lolos pemeriksaan.');
+    if($first['status']!=='needs_attention' || array_column($first['exceptions'], 'code')!==['source_orphan_reference'])throw new RuntimeException('Pengecualian sumber fixture tidak sesuai.');
     $db->exec('UPDATE p_anak SET jumlah=0');$db->exec('DELETE FROM p_bank');
     $second=$migration->run($export);
     if($second['status']!=='needs_attention')throw new RuntimeException('Fixture perbedaan lokal belum tercatat.');

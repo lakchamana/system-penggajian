@@ -97,8 +97,37 @@ test.describe.serial('Penggajian with restored source fixtures',()=>{
   await page.goto('/arsip?table=dbo.Sheet1%24');await expect(page.locator('h1')).toContainText('Sheet1$');
  });
  test('master CRUD preserves leading zero NIP and validates dependencies',async({page,browser,baseURL})=>{
+  test.setTimeout(60000);
   await page.goto('/master/bagian?new=1');await page.getByLabel('Kode bagian').fill('TQA01');await page.getByLabel('Nama bagian').fill('Bagian pengujian');await page.getByRole('button',{name:'Simpan data'}).click();await expect(page.locator('.alert-success')).toContainText('disimpan');await closeFeedback(page);
   await page.goto('/master/karyawan?new=1');await page.locator('#master-nip').fill('000000000000001');await page.getByLabel('Nama lengkap').fill('Karyawan <Uji>');await page.locator('#master-kd_bagian-toggle').click();await page.locator('#master-kd_bagian-options [data-select-value="TQA01"]').click();await page.locator('#master-gapok').fill('1000000');await page.locator('#master-t_harian').fill('20000');await expect(page.locator('#master-gapok')).toHaveValue('1.000.000');await expect(page.locator('#master-t_harian')).toHaveValue('20.000');await page.getByRole('button',{name:'Simpan Karyawan & Akun'}).click();await expect(page.locator('tbody')).toContainText('000000000000001');await expect(page.locator('tbody')).toContainText('Karyawan <Uji>');expect(await page.locator('tbody script').count()).toBe(0);await closeFeedback(page);
+  await page.goto('/master/tunj_konsumsi');
+  await page.goto('/transaksi/form?bulan=9&tahun=2026&bagian=TQA01');
+  await page.getByLabel('NIP karyawan',{exact:true}).fill('000000000000001');
+  await page.getByLabel('Hari efektif',{exact:true}).fill('21');
+  await page.getByLabel('Masuk kerja',{exact:true}).fill('20');
+  await expect(page.getByRole('link',{name:'Buka Data Konsumsi'})).toHaveAttribute('href','/master/tunj_konsumsi#tarif-per-bagian');
+  await page.goto('/master/tunj_konsumsi#tarif-per-bagian');
+  const department=page.locator('#rate-department');
+  await page.locator('#rate-department-toggle').click();
+  await page.locator('#rate-department-options [data-select-value="TQA01"]').click();
+  await expect(department).toHaveValue('TQA01');
+  await page.getByLabel('Tarif bagian per hari masuk (Rp)').fill('2500');
+  await page.getByRole('button',{name:'Simpan tarif bagian',exact:true}).click();
+  await expect(page.locator('#feedback-modal .feedback-message')).toContainText('Tarif konsumsi sudah disimpan');
+  await closeFeedback(page);
+  await expect(department.locator('option[value="TQA01"]')).toHaveCount(0);
+  const rateCsrf=await page.locator('meta[name=csrf-token]').getAttribute('content');
+  const retryRate=amount=>page.request.post('/master/tunj_konsumsi',{
+   headers:{'X-Requested-With':'XMLHttpRequest'},
+   form:{_csrf:rateCsrf,action:'complete_department_rate',department:'TQA01',rate:amount},
+  });
+  expect((await retryRate('2500')).status()).toBe(200);
+  expect((await retryRate('3500')).status()).toBe(422);
+  await page.goto('/transaksi/form?bulan=9&tahun=2026&bagian=TQA01');
+  await page.getByLabel('NIP karyawan',{exact:true}).fill('000000000000001');
+  await page.getByLabel('Hari efektif',{exact:true}).fill('21');
+  await page.getByLabel('Masuk kerja',{exact:true}).fill('20');
+  await expect(page.locator('#payroll-t_konsumsi')).toHaveValue('50.000');
   await page.goto('/master/tunj_konsumsi');
   await expect(page.getByRole('heading',{name:'Tarif yang sedang berlaku'})).toBeVisible();
   await page.locator('.consumption-legacy summary').click();

@@ -55,6 +55,35 @@ $selectedCount = count(array_intersect(array_column($departments, 'kd_bagian'), 
 </section>
 
 <?php if ($legacyRates): ?>
+    <section class="surface mt-3" id="tarif-per-bagian" aria-labelledby="department-rates-heading">
+        <div class="panel-header">
+            <h2 id="department-rates-heading">Tarif konsumsi per bagian</h2>
+            <span class="soft-badge"><?=count($missingRates)?> bagian belum memiliki tarif</span>
+        </div>
+        <?php if ($missingRates): ?>
+        <form method="post" action="<?=e(url('master/tunj_konsumsi'))?>" class="filter-bar">
+            <?=csrf_field()?>
+            <input type="hidden" name="action" value="complete_department_rate">
+            <div class="field">
+                <label class="form-label" for="rate-department">Bagian tanpa tarif</label>
+                <select class="form-select" id="rate-department" name="department" required>
+                    <option value="">Pilih bagian</option>
+                    <?php foreach ($missingRates as $row): ?>
+                        <option value="<?=e($row['kd_bagian'])?>" <?=$row['kd_bagian'] === $departmentForm['department'] ? 'selected' : ''?>>
+                            <?=e($row['nama_bagian'])?> (<?=e($row['kd_bagian'])?>)
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="field">
+                <label class="form-label" for="new-department-rate">Tarif bagian per hari masuk (Rp)</label>
+                <input class="form-control" id="new-department-rate" name="rate" type="text" inputmode="numeric"
+                       pattern="[0-9]{1,18}" maxlength="18" value="<?=e($departmentForm['rate'])?>" required>
+            </div>
+            <button type="submit" class="btn btn-primary">Simpan tarif bagian</button>
+        </form>
+        <?php endif; ?>
+    </section>
     <details class="surface mt-3 consumption-legacy">
         <summary><h2>Tarif yang sedang berlaku</h2></summary>
         <p class="panel-body pt-0 mb-0">Tarif per bagian ini dipakai sampai pengaturan baru disimpan.</p>

@@ -29,7 +29,9 @@ Kalkulator mengambil harian dan lembur dari tarif karyawan, konsumsi, infal, dan
 
 ## Hasil dan penelusuran
 
-Halaman **Data & Migrasi** membaca hasil dan membandingkan data aktif dengan arsip. Cari nama/NIP untuk melihat tarif karyawan, komponen menurut bagian, potongan pribadi, seluruh komponen transaksi historis, dan tautan sumber/tujuan. Halaman tidak menjalankan impor atau mengubah data.
+Halaman **Data & Migrasi** membandingkan data aktif dengan arsip dan menampilkan baris cocok, perubahan lokal, baris hanya arsip, dan masalah aktif. Pengecualian identitas, periode, atau relasi sumber yang terdokumentasi tetap muncul sebagai baris hanya arsip dengan tautan ke baris asli. Cari nama atau NIP untuk melihat tarif, potongan, serta komponen transaksi historis. Halaman ini bekerja secara hanya baca.
+
+Selama tarif konsumsi terpusat belum aktif, pengelola dapat melengkapi tarif per bagian melalui **Data Konsumsi**. Pengisian memerlukan nominal rupiah eksplisit. Sistem memakai tarif tersebut untuk transaksi baru dan mencatat pengisian di log audit.
 
 Status `verified` berarti cakupan operasional yang dipetakan cocok. Status `needs_attention` berarti ada masalah atau perubahan/penghapusan lokal yang dipertahankan. Proses tidak meminta konfirmasi pengguna; rinciannya disimpan otomatis. Kode keluar: `0` lengkap, `2` hasil dengan masalah, `1` kegagalan teknis. Kegagalan penulisan data membatalkan transaksi arsip, data operasional, dan ledger bersama-sama; DDL penyiapan skema berada pada tahap terpisah setelah backup terverifikasi.
 
@@ -51,4 +53,4 @@ node tests/legacy-migration-browser.js
 php tests/run.php "storage\legacy\<SHA-256>\<proses>\export.json"
 ```
 
-Dua pengujian pertama membuat database acak khusus pengujian dan membersihkannya setelah selesai. Fixture sintetis mencakup semua master, sumber kosong, histori, konflik lokal, penghapusan, duplikasi, nilai besar/negatif/NULL, rollback, backup yang dapat dipulihkan, serta pengulangan tanpa perubahan. Pengujian browser mencakup penelusuran karyawan, tautan bukti, keyboard, desktop/ponsel, root domain dan subfolder. Pengujian `tests/run.php` membandingkan sumber nyata secara hanya baca dan mengecualikan tambahan lokal dari total pembanding sumber.
+Dua pengujian pertama membuat database acak khusus pengujian dan membersihkannya setelah selesai. Fixture sintetis mencakup master, sumber kosong, histori, perubahan lokal, duplikasi, nilai besar atau NULL, pemulihan backup, dan pengulangan impor. Pengujian browser mencakup penelusuran karyawan, tautan bukti, keyboard, desktop, ponsel, root domain, dan subfolder. Pengujian `tests/run.php` mencocokkan arsip dan nominal `legacy_v1` dengan backup secara hanya baca. Total pembanding hanya mencakup transaksi yang dipetakan dan pengecualian sumber dilaporkan terpisah.

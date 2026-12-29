@@ -46,6 +46,22 @@ async function startServer(folder){
       await expect(page.locator('.migration-inventory-table')).toContainText('Kosong pada sumber');
       await expect(page.locator('.migration-inventory-table')).toContainText('Hanya arsip');
       await expect(page.locator('.migration-evidence')).toContainText('belum dinyatakan lengkap');
+      await expect(page.locator('.migration-counts')).toContainText('1 pengecualian sumber');
+      await expect(page.locator('.migration-counts')).toContainText('0 masalah aktif');
+      const payroll=page.locator('.migration-inventory-table tbody tr').filter({hasText:'dbo.penghasilan'});
+      await expect(page.locator('.migration-exception-scope')).toContainText('1 pengecualian lebih lama tersimpan di arsip');
+      await expect(payroll.locator('.migration-table-issues')).toHaveCount(0);
+      await page.getByRole('link',{name:'Lihat semua pengecualian',exact:true}).click();
+      await expect(page).toHaveURL(/pengecualian=semua#migration-inventory-heading$/);
+      await payroll.locator('.migration-table-issues summary').click();
+      const exception=payroll.getByRole('link',{name:'Baris 3',exact:true});
+      await expect(exception).toHaveAttribute('href',/baris=3#baris-3$/);
+      const archive=await context.newPage();
+      await archive.goto(new URL(await exception.getAttribute('href'),base).href);
+      await expect(archive.locator('tbody tr')).toHaveCount(1);
+      await expect(archive.locator('#baris-3')).toBeVisible();
+      await archive.close();
+      await page.bringToFront();
       await expect(page.locator('.migration-run').first()).toContainText('Perlu diperiksa');
       const search=page.locator('#migration-employee');await search.focus();
       await expect(page.locator('#migration-employee-options')).toBeVisible();
@@ -84,7 +100,7 @@ async function startServer(folder){
       await page.goto(base+'/migrasi?nip='+data.local_nip);await expect(page.locator('.migration-employee-detail')).toContainText('hanya tersedia pada data lokal');await expect(page.locator('.migration-history-record')).toHaveCount(0);
       await page.goto(base+'/migrasi?nip=NOT_FOUND');await expect(page.locator('.migration-search-results')).toContainText('Tidak ada karyawan');
       await page.getByRole('link',{name:'Reset',exact:true}).click();await expect(page).toHaveURL(base+'/migrasi');
-      await search.focus();await expect(page.locator('#migration-employee-options')).toBeVisible();await search.press('Escape');await expect(page.locator('#migration-employee-options')).toBeHidden();
+      await page.locator('#migration-employee-toggle').click();await expect(page.locator('#migration-employee-options')).toBeVisible();await search.press('Escape');await expect(page.locator('#migration-employee-options')).toBeHidden();
       expect(fixture('snapshot')).toEqual(baseline);expect(errors).toEqual([]);
       await context.close();server.kill();if(server.exitCode===null)await new Promise(resolve=>server.once('exit',resolve));activeServer=null;
     }

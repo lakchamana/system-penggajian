@@ -185,6 +185,39 @@ try {
     ensure($baseline===LegacyMigrationBackup::snapshot($db),'Rejected backup writes nothing');
     $db->exec("UPDATE legacy_records SET payload='{}' WHERE id=(SELECT id FROM (SELECT MIN(id) AS id FROM legacy_records) q)");
     try { $migration->run($export);ensure(false,'Corrupted archive must reject'); } catch(RuntimeException){ensure(true,'Corrupted archive rejected');}
+
+    resetFixture($db);
+    $traceFixture = $export;
+    changeTable($traceFixture, 'penghasilan', static function (array &$table): void {
+        foreach ([['00002', '09'], ['00003', '09'], ['00001', '13'], ['', '10']] as [$nip, $month]) {
+            $table['rows'][] = array_replace($table['rows'][0], ['nip'=>$nip, 'bulan'=>$month]);
+        }
+    });
+    $migration->run($traceFixture);
+    $verified = (new LegacyMigrationTrace($db))->overview();
+    $inventory = array_column($verified['tables'], null, 'table_name');
+    $payroll = $inventory['dbo.penghasilan'];
+    ensure($verified['complete'] && !$verified['totals']['problems'] && !$verified['totals']['structural_problems'], 'Known source exceptions leave operational evidence verified');
+    ensure($inventory['dbo.tunj_konsumsi']['counts']['mapped'] === 1, 'Consumption rates match the destination');
+    ensure($payroll['counts']['mapped'] === 1 && $payroll['counts']['archive_only'] === 4, 'Invalid source payroll stays in archive');
+    ensure(array_column($payroll['issues'], 'source_ordinal') === [2,3,4,5], 'Each source exception has its own archive ordinal');
+    ensure(count(array_unique(array_column($payroll['issues'], 'archive_url'))) === 4, 'Each exception links directly to its archive row');
+    $focus = (new LegacyMigrationTrace($db))->overview(202510);
+    $focusedPayroll = array_column($focus['tables'], null, 'table_name')['dbo.penghasilan'];
+    ensure($focus['exception_scope'] === ['earlier'=>2, 'in_period'=>1, 'unknown'=>1], 'Cutoff includes the first scoped month and retains unknown periods');
+    ensure(array_column($focusedPayroll['issues'], 'source_ordinal') === [4,5] && $focus['totals'] === $verified['totals'], 'Focus hides older evidence without changing reconciliation counts');
+    $laterFocus = (new LegacyMigrationTrace($db))->overview(202607);
+    ensure($laterFocus['exception_scope'] === ['earlier'=>4, 'in_period'=>0, 'unknown'=>0], 'A known earlier year is excluded even with an invalid month');
+    $db->exec('UPDATE tunj_konsumsi SET jumlah=4444');
+    $db->exec("UPDATE legacy_records SET payload=JSON_SET(payload,'$.gapok','invalid') WHERE table_name='dbo.karyawan'");
+    $damaged = (new LegacyMigrationTrace($db))->overview(202607);
+    $inventory = array_column($damaged['tables'], null, 'table_name');
+    ensure(!$damaged['complete'] && $inventory['dbo.karyawan']['counts']['problems'] === 1 && !$inventory['dbo.karyawan']['archive_verified'], 'Broken numeric payload stays visible without throwing');
+    ensure($inventory['dbo.tunj_konsumsi']['counts']['problems'] === 1, 'Unexplained destination difference is an active problem');
+    $db->exec("INSERT INTO penghasilan(nip,bulan,tahun) VALUES('00001','9','2025')");
+    $ambiguous = (new LegacyMigrationTrace($db))->overview();
+    $inventory = array_column($ambiguous['tables'], null, 'table_name');
+    ensure(in_array('ambiguous', array_column($inventory['dbo.penghasilan']['issues'], 'code'), true), 'Ambiguous payroll key remains an active problem');
     echo "PASS: $checks checks; isolated synthetic migration, repair, provenance, backups, runtime master mappings, rollback and idempotence.\n";
 } finally {
     if ($db??null) { if ($db->inTransaction()) $db->rollBack(); }

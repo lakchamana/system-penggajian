@@ -413,5 +413,32 @@ async function verifyLoginGates({start,extraServers,newPage,base,employeePasswor
   await downloadPdf(page,'employee-slip-download-batch.pdf');
   const after=JSON.parse(fixture('status'));expect(after.reveal_audit).toBe(11);expect(externalRequests).toEqual([]);expect(errors).toEqual([]);
   console.log('PASS: direct password reveal without reauthentication; CSRF/role/session checks; audit; encrypted-data failure; account activation; leading zeroes; reminder after relogin; root/subfolder print; no JS errors.');
+  const temporary=JSON.parse(fixture('temporary_onboarding'));
+  const employee=await newPage();
+  await login(employee,base,'QATEMP',initial);
+  await expect(employee).toHaveURL(base+'/karyawan/slip');
+  await expect(employee.locator('#feedback-title')).toHaveText('Ubah Password Awal');
+  await later(employee);
+  await employee.goto(base+'/karyawan/slip/detail?id='+temporary.slip_id);
+  await expect(employee).toHaveURL(base+'/karyawan/slip?bulan=11&tahun=2026');
+  await expect(employee.locator('.salary-slip')).toHaveCount(1);
+  await expect(employee.locator('#feedback-modal')).toBeHidden();
+  const pdfRoute=base+'/karyawan/slip/pdf?bulan=11&tahun=2026';
+  const attachmentWithInitialPassword=await employee.request.get(pdfRoute);
+  expect(attachmentWithInitialPassword.status()).toBe(200);
+  expect(attachmentWithInitialPassword.headers()['content-type']).toBe('application/pdf');
+
+  const reLogin=await newPage();
+  await login(reLogin,base,'QATEMP',initial);
+  await expect(reLogin.locator('#feedback-title')).toHaveText('Ubah Password Awal');
+  await reLogin.getByRole('button',{name:'Ubah Sekarang',exact:true}).click();
+  await expect(reLogin).toHaveURL(base+'/karyawan/ubah-password');
+  await changePassword(reLogin,initial,'Qa!Temporary-Replaced');
+  await expect(reLogin).toHaveURL(base+'/karyawan/slip');
+  await closeFeedback(reLogin);
+  await expect(reLogin.locator('#feedback-modal')).toBeHidden();
+  expect(JSON.parse(fixture('status')).accounts.find(account=>account.id===temporary.account_id).must_change_password).toBe(0);
+  expect(errors).toEqual([]);
+  console.log('PASS: accounts carrying the former flag can defer the reminder and open their slip and PDF.');
  }finally{if(browser)await browser.close();for(const child of [server,rootServer,...extraServers]){if(child&&child.exitCode===null){const stopped=new Promise(r=>child.once('exit',r));child.kill();await stopped;}}if(created)fixture('cleanup');}
 })().catch(error=>{console.error(error);process.exitCode=1;});

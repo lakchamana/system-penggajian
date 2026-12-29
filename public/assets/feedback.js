@@ -131,9 +131,25 @@ document.addEventListener('DOMContentLoaded', function () {
    rateRows.forEach((row,index)=>{row.hidden=storedRates[index].hidden;row.querySelector('span').textContent=storedRates[index].amount;});
    rateSummary.textContent=storedRateSummary;
   };
-  const showInline=message=>{
+  const rateMasterLinks=new Map([
+   ['t_konsumsi',['master/tunj_konsumsi#tarif-per-bagian','Buka Data Konsumsi']],
+   ['uinfal',['master/tunj_infal','Buka Master Infal']],
+   ['uovertime',['master/tunj_overtime','Buka Master Overtime']],
+  ]);
+  const showInline=(message,issues=[])=>{
    inline.hidden=!message;
    inline.textContent=message;
+   const missing=issues.find(issue=>issue.code==='missing_required_rate'&&rateMasterLinks.has(issue.field));
+   if(missing){
+    const [path,label]=rateMasterLinks.get(missing.field);
+    const link=document.createElement('a');
+    link.href=appUrl(path);
+    link.target='_blank';
+    link.rel='noopener';
+    link.className='alert-link';
+    link.textContent=label;
+    inline.append(' ',link);
+   }
   };
   const apply=data=>{
    for(const field of resultFields){
@@ -177,7 +193,7 @@ document.addEventListener('DOMContentLoaded', function () {
    }catch(error){
     if(current!==revision||error.name==='AbortError')return null;
     restoreResults();
-    showInline(error.error||error.message||'Perhitungan belum berhasil.');
+    showInline(error.error||error.message||'Perhitungan belum berhasil.',error.issues||[]);
     status.textContent='Periksa isian';
     if(explicit)await fail(error,'Perhitungan belum berhasil.');
     return null;

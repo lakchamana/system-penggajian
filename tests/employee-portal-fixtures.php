@@ -36,6 +36,14 @@ try {
             foreach($db->query('SELECT * FROM app_users ORDER BY id')->fetchAll() as $account)$fingerprints[$account['id']]=hash('sha256',json_encode($account,JSON_THROW_ON_ERROR));
             echo json_encode(['current_month'=>(int)date('n'),'current_year'=>(int)date('Y'),'accounts'=>$db->query('SELECT id,username,role,employee_id,is_active,must_change_password,session_version FROM app_users ORDER BY id')->fetchAll(),'account_fingerprints'=>$fingerprints,'employees'=>$db->query('SELECT * FROM karyawan ORDER BY id')->fetchAll(),'creation_audit'=>$db->query("SELECT action,entity,record_key FROM audit_log WHERE action='create_employee_account' OR (action='create' AND entity='karyawan') ORDER BY id")->fetchAll(),'slips'=>$db->query('SELECT id,nip,bulan,tahun FROM penghasilan ORDER BY id')->fetchAll(),'new_employee_id'=>$db->query("SELECT id FROM karyawan WHERE nip='00042'")->fetchColumn(),'reveal_audit'=>(int)$db->query("SELECT COUNT(*) FROM audit_log WHERE action='view_employee_password'")->fetchColumn()],JSON_THROW_ON_ERROR);break;
         case 'cleanup':$server->exec("DROP DATABASE `$database`");break;
+        case 'temporary_onboarding':
+            $db->exec("INSERT INTO karyawan(nip,nama,kd_bagian,gapok) VALUES('QATEMP','QA Password Sementara','DMY',1000000)");
+            $id=(new EmployeeAccounts($db))->create((int)$db->lastInsertId());
+            // A backup may still contain the former forced-change flag.
+            $db->prepare('UPDATE app_users SET must_change_password=2 WHERE id=?')->execute([$id]);
+            $db->exec("INSERT INTO penghasilan(nip,bulan,tahun,gapok,tpenghasilan,tpotongan,tbersih) VALUES('QATEMP','11','2026',1000000,1000000,0,1000000)");
+            echo json_encode(['account_id'=>$id,'slip_id'=>(int)$db->lastInsertId()],JSON_THROW_ON_ERROR);
+            break;
         case 'username_collision':
             $db->prepare("INSERT INTO app_users(username,name,password_hash,role) VALUES('QACOLLISION','QA Collision',?,'superadmin')")->execute([password_hash('Qa!Synthetic-Collision',PASSWORD_DEFAULT)]);break;
         case 'fail_account_audit':
