@@ -30,20 +30,22 @@ $allExceptionsUrl = url('migrasi', [...$employeeParams, 'pengecualian'=>'semua']
     <section class="surface" aria-labelledby="migration-inventory-heading">
         <div class="panel-header"><h2 id="migration-inventory-heading">Kelengkapan tabel sumber</h2><span class="muted-small"><?=e($migrationTrace['totals']['source_rows'])?> baris arsip</span></div>
         <div class="panel-body pt-0 migration-evidence">
-            <?php if($activeProblems || $totals['preserved']):?>
-                <div class="alert alert-warning">Hasil belum dinyatakan lengkap. Periksa masalah aktif dan perubahan lokal pada rincian tabel.</div>
-            <?php elseif($migrationTrace['complete']):?>
-                <p><span class="badge-verified">Pemetaan cocok</span> <?= $totals['source_exceptions'] ? 'Pengecualian sumber tersimpan di arsip.' : 'Seluruh baris yang dipetakan cocok dengan tujuan.' ?></p>
-            <?php elseif($tables):?>
-                <div class="alert alert-info">Arsip dibandingkan dengan data saat ini. Bukti rekonsiliasi belum tersedia.</div>
-            <?php endif;?>
             <?php if($tables):?>
-            <p class="migration-counts">
-                <strong><?=e($totals['mapped'])?></strong> cocok · <strong><?=e($totals['preserved'])?></strong> lokal dipertahankan ·
-                <strong><?=e($totals['archive_only'])?></strong> hanya arsip, termasuk <strong><?=e($totals['source_exceptions'])?></strong> pengecualian sumber ·
-                <strong><?=e($activeProblems)?></strong> masalah aktif
+            <p class="mb-2">
+                <?php if ($activeProblems || $totals['preserved']): ?>
+                    <?php if ($activeProblems): ?><strong><?=e($activeProblems)?></strong> masalah aktif<?php endif; ?>
+                    <?php if ($activeProblems && $totals['preserved']): ?> · <?php endif; ?>
+                    <?php if ($totals['preserved']): ?><strong><?=e($totals['preserved'])?></strong> perubahan lokal dipertahankan<?php endif; ?>
+                <?php else: ?>
+                    <?=$migrationTrace['complete'] ? 'Pemetaan cocok' : 'Rekonsiliasi belum tersedia'?>
+                <?php endif; ?>
             </p>
-            <?php endif;?>
+            <details class="migration-table-issues" <?=$showAllExceptions ? 'open' : ''?>>
+            <summary>Rincian pemetaan</summary>
+            <p class="migration-counts mt-2 mb-2">
+                <strong><?=e($totals['mapped'])?></strong> cocok · <strong><?=e($totals['archive_only'])?></strong> hanya arsip ·
+                <strong><?=e($totals['source_exceptions'])?></strong> pengecualian sumber
+            </p>
             <?php if ($totals['source_exceptions']): ?>
             <p class="migration-exception-scope">
                 <?php if ($showAllExceptions): ?>
@@ -56,8 +58,8 @@ $allExceptionsUrl = url('migrasi', [...$employeeParams, 'pengecualian'=>'semua']
             </p>
             <?php endif; ?>
             <?php if($migrationTrace['unrepresented_issues']):?><ul class="migration-issues migration-unrepresented-issues"><?php foreach($migrationTrace['unrepresented_issues'] as $issue):?><li><?php if(!empty($issue['table'])):?><strong class="code-text"><?=e($issue['table'])?></strong>: <?php endif;?><?=e($issue['message'] ?? $issue['code'] ?? 'Masalah pemetaan')?></li><?php endforeach;?></ul><?php endif;?>
-            <p class="muted-small mb-0">Master yang kosong pada sumber tetap kosong. Nominal transaksi historis ditelusuri terpisah dan tidak digunakan untuk membuat tarif atau potongan master.</p>
-            <?php if($migrationTrace['mapping_version']):?><p class="muted-small mt-2 mb-0">Versi pemetaan: <span class="code-text"><?=e($migrationTrace['mapping_version'])?></span></p><?php endif;?>
+            </details>
+            <?php endif; ?>
         </div>
         <div class="table-responsive"><table class="table app-table migration-inventory-table"><caption class="visually-hidden">Perbandingan arsip sumber dengan tabel operasional</caption><thead><tr><th>Tabel sumber / tujuan</th><th class="text-end">Kolom</th><th class="text-end">Baris sumber</th><th class="text-end">Cocok</th><th class="text-end">Lokal dipertahankan</th><th class="text-end">Hanya arsip</th><th class="text-end">Masalah aktif</th><th>Status dan keterangan</th></tr></thead><tbody>
         <?php foreach($tables as $table):?><tr>

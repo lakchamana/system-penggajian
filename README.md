@@ -157,6 +157,25 @@ Jika memiliki `penggajian.sql`, buat database kosong melalui HeidiSQL/phpMyAdmin
 
 Jalankan `php scripts/install.php` dari terminal Laragon di folder proyek untuk melengkapi tabel dan metadata yang belum ada setelah impor. Installer tidak mengganti akun atau nominal yang sudah tersimpan. Simpan dump SQL, backup, dan `.env` secara lokal; berkas tersebut tidak perlu diunggah ke GitHub.
 
+### Backup & Restore database Penggajian
+
+Di menu **Pengaturan > Backup & Restore**, superadmin dapat membuat backup manual, mengunduh SQL terverifikasi, dan mengatur backup otomatis. Jadwal awal 18.00 WIB dengan masa simpan 90 hari. Backup pertama melalui task dibuat saat pemasangan, lalu task mengikuti jadwal harian. Saat jadwal terlewat, worker mencadangkan kondisi terbaru yang tersedia. Backup otomatis kedaluwarsa diputar setelah backup otomatis baru terverifikasi. Backup manual dan pengaman tetap tersedia.
+
+Gunakan PHP CLI dan Apache dengan PDO SQLite serta PDO MySQL. Jalankan PowerShell dari folder proyek sebagai akun Windows yang menjalankan Laragon. Start All terlebih dahulu, lalu jalankan:
+
+```powershell
+.\scripts\install-payroll-backup.ps1 -RegisterTask -RunNow
+Get-ScheduledTaskInfo -TaskName 'Mutiara Hikmah Payroll Backup'
+```
+
+Jika Windows menolak registrasi task, jalankan perintah yang sama melalui PowerShell Administrator menggunakan akun yang sama. Pemasang menerima `-PhpExecutable` dan `-MysqlBin` untuk Laragon dengan beberapa versi. Pemasangan tanpa `-RegisterTask` menyiapkan backup manual, dan otomasi aktif setelah task terpasang serta dapat menjalankan worker. Periksa **Terverifikasi** pada riwayat. Simpan direktori privat `C:\laragon\data\payroll-backup\penggajian` di luar folder situs. Database sumber mengikuti `DB_DATABASE` dan alamat MySQL pada `.env`. Simpan cadangan `.env` terpisah secara privat, terutama `EMPLOYEE_PASSWORD_KEY` untuk membaca kata sandi karyawan yang tersimpan.
+
+Untuk memulihkan lewat aplikasi, unduh SQL dari riwayat terverifikasi, unggah di **Pulihkan Database**, lalu pilih **Periksa File**. Batas aplikasi 100 MiB, dan batas unggahan PHP juga berlaku. Hasil pemeriksaan berlaku satu jam. Setelah meninjau tanggal cadangan dan data yang akan diganti, centang persetujuan dan ketik `PULIHKAN DATABASE`. Progres dapat dilihat dari sesi yang memulai pemulihan. Aplikasi masuk pemeliharaan saat backup pengaman dan impor berjalan. Setelah pemulihan selesai, masuk lagi dengan akun pada cadangan. Jalankan perubahan administratif MySQL di luar waktu pemulihan.
+
+Jika pengembalian backup pengaman tertunda, periksa log privat, perbaiki gangguan, lalu pilih **Lanjutkan Pemulihan Pengaman**. Pengelola server juga dapat menjalankan `php scripts/payroll-backup.php --recover=<id>` dari akun Windows pemilik. Temukan ID melalui `php scripts/payroll-backup.php --status` pada kolom `maintenance`. Jika pindah PC, impor SQL yang sudah diverifikasi ke database terpisah melalui klien MySQL dan bawa kunci dari `.env` secara privat. Tampilan web menerima berkas terverifikasi dari riwayat instalasi aktif.
+
+Pengujian backup memakai database sintetis terpisah. Jalankan `php tests/payroll-backup.php` untuk uji jadwal dan pemulihan, serta `node tests/payroll-backup-browser.js` untuk uji alur admin dan karyawan.
+
 ## Migrasi ulang dari backup SQL Server
 
 Backup sumber adalah native SQL Server 2008 R2 (`10.50`), dengan nama database `gaji_bmt`. `gaji.exe` menyebut katalog `gaji`; aplikasi baru memakai data backup yang diberikan.

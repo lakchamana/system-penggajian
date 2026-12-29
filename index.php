@@ -1,8 +1,8 @@
 <?php
 declare(strict_types=1);
 require __DIR__.'/app/bootstrap.php';
-use App\Core\{Database,Portal};
-use App\Controllers\{AuthController,DashboardController,MasterController,PayrollController,ReportController,EmployeeController,EmployeeAccountController};
+use App\Core\{BackupAccess,Database,Portal};
+use App\Controllers\{AuthController,BackupController,DashboardController,MasterController,PayrollController,ReportController,EmployeeController,EmployeeAccountController};
 $path=app_request_path();
 $method=$_SERVER['REQUEST_METHOD']??'GET';
 $portal = Portal::forPath($path);
@@ -28,6 +28,26 @@ if ($path === '/' || $path === '/login' || $path === '/karyawan') {
 }
 if(!in_array($method,['GET','POST'],true)){http_response_code(405);header('Allow: GET, POST');exit;}
 $portal->startSession();
+if (in_array($path, ['/backup/progres', '/api/backup/progres'], true)) {
+    (new BackupController())->progress($path === '/api/backup/progres');
+    exit;
+}
+try {
+    $generation = BackupAccess::enter();
+} catch (Throwable $error) {
+    error_log('Akses Penggajian tertunda: ' . $error->getMessage());
+    $errorMessage = 'Database sedang dalam pemeliharaan. Coba kembali setelah proses selesai.';
+    header('Retry-After: 30');
+    if (expects_json()) json_response(['error'=>$errorMessage], 503);
+    http_response_code(503);
+    require __DIR__.'/app/Views/error.php';
+    exit;
+}
+if (isset($_SESSION['user']) && ($_SESSION['backup_generation'] ?? '0') !== $generation) {
+    $_SESSION = [];
+    session_regenerate_id(true);
+}
+$_SESSION['backup_generation'] = $generation;
 if($path==='/setup' || $path==='/admin/setup'){(new AuthController())->setup();exit;}
 if($path===$portal->loginPath()){(new AuthController())->login($portal);exit;}
 if($path==='/forgot-password' || $path==='/admin/forgot-password'){(new AuthController())->forgotPassword();exit;}
@@ -52,6 +72,8 @@ if($path==='/profil'){(new AuthController())->profile();exit;}
 if($path==='/admin'){(new DashboardController())->index();exit;}
 if($path==='/migrasi'){(new DashboardController())->migration();exit;}
 if($path==='/arsip'){(new DashboardController())->archive();exit;}
+if($path==='/backup'){(new BackupController())->index();exit;}
+if($path==='/backup/unduh'){(new BackupController())->download();exit;}
 if($path==='/master/tunj_konsumsi'){(new MasterController())->consumption();exit;}
 if(preg_match('~^/master/([a-z_]+)$~',$path,$m) && isset(App\Domain\MasterModules::all()[$m[1]])){(new MasterController())->index($m[1]);exit;}
 if($path==='/transaksi'){(new PayrollController())->index();exit;}

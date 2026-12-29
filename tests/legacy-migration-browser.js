@@ -45,9 +45,10 @@ async function startServer(folder){
       await expect(page.locator('.migration-inventory-table tbody tr')).toHaveCount(19);
       await expect(page.locator('.migration-inventory-table')).toContainText('Kosong pada sumber');
       await expect(page.locator('.migration-inventory-table')).toContainText('Hanya arsip');
-      await expect(page.locator('.migration-evidence')).toContainText('belum dinyatakan lengkap');
+      await expect(page.locator('.migration-evidence > p')).toContainText('perubahan lokal dipertahankan');
+      await page.locator('.migration-evidence > details > summary').click();
       await expect(page.locator('.migration-counts')).toContainText('1 pengecualian sumber');
-      await expect(page.locator('.migration-counts')).toContainText('0 masalah aktif');
+      await expect(page.locator('.migration-evidence > p')).not.toContainText('0 masalah aktif');
       const payroll=page.locator('.migration-inventory-table tbody tr').filter({hasText:'dbo.penghasilan'});
       await expect(page.locator('.migration-exception-scope')).toContainText('1 pengecualian lebih lama tersimpan di arsip');
       await expect(payroll.locator('.migration-table-issues')).toHaveCount(0);

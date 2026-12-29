@@ -72,6 +72,7 @@ $brandLogo=url('public/assets/mutiara-hikmah-slip.jpg');
  <?php else:?>
  <a class="nav-item-link <?=$currentPath==='/akun-karyawan'?'active':''?>" href="<?=e(url('akun-karyawan'))?>" <?=$currentPath==='/akun-karyawan'?'aria-current="page"':''?>><span class="nav-icon"><?=icon('users')?></span><span>Akun Karyawan</span></a>
  <a class="nav-item-link <?=$currentPath==='/migrasi'||$currentPath==='/arsip'?'active':''?>" href="<?=e(url('migrasi'))?>"><span class="nav-icon"><?=icon('database')?></span><span>Data & Migrasi</span></a>
+ <a class="nav-item-link <?=str_starts_with($currentPath, '/backup')?'active':''?>" href="<?=e(url('backup'))?>"><span class="nav-icon"><?=icon('download')?></span><span>Backup &amp; Restore</span></a>
  <a class="nav-item-link <?=$currentPath==='/profil'?'active':''?>" href="<?=e(url('profil'))?>"><span class="nav-icon"><?=icon('user')?></span><span>Profil Saya</span></a><?php endif;?></nav>
  <div class="sidebar-bottom"><form action="<?=e(url($portal->logoutPath()))?>" method="post"><?=csrf_field()?><button class="logout-button" type="submit"><?=icon('logout')?> Keluar akun</button></form><div class="sidebar-version">Mutiara Hikmah <span>v1.0</span></div></div>
 </aside>

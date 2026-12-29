@@ -5,6 +5,7 @@ use PDO;
 final class Database {
     private static ?PDO $connection = null;
     public static function connection(bool $selectDatabase = true): PDO {
+        BackupAccess::enter();
         if ($selectDatabase && self::$connection) return self::$connection;
         $name = $_ENV['DB_DATABASE'] ?? 'penggajian';
         if (!preg_match('/^[a-zA-Z0-9_]+$/', $name)) throw new \RuntimeException('Invalid database name.');

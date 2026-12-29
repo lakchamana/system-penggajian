@@ -18,7 +18,8 @@ enum Portal: string
             '/admin/forgot-password', '/admin/reset-password',
             '/setup', '/forgot-password', '/reset-password',
             '/akun-karyawan', '/akun-karyawan/password', '/profil', '/migrasi',
-            '/arsip', '/transaksi', '/transaksi/form', '/laporan',
+            '/arsip', '/transaksi', '/transaksi/form', '/laporan', '/backup', '/backup/unduh',
+            '/backup/progres', '/api/backup/progres',
             '/api/karyawan', '/api/bagian', '/api/hitung' => self::Admin,
             default => str_starts_with($path, '/master/') ? self::Admin : null,
         };
