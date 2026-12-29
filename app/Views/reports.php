@@ -7,9 +7,10 @@
 <?php else:?>
 <?php $printHeadingTitle=$reportTitle; ?><div class="report-title"><?php require __DIR__.'/print-heading.php'; ?></div>
 <?php
+$deductionColumns=App\Domain\PayrollFields::visibleDeductions(App\Domain\PayrollFields::DEDUCTIONS,$rows);
 if($type==='gapok')$columns=['nip'=>'NIP','nama'=>'Nama','nama_bagian'=>'Bagian','gapok'=>'Gaji pokok (Rp/bulan)','t_jabatan'=>'T. jabatan (Rp/bulan)','t_harian'=>'Tarif harian (Rp/hari)','t_lembur'=>'Tarif lembur (Rp/satuan)','total_tetap'=>'Total tetap (Rp/bulan)'];
 elseif($type==='absensi')$columns=['nip'=>'NIP','nama'=>'Nama','nama_bagian'=>'Bagian','bulan'=>'Bulan','tahun'=>'Tahun',...App\Domain\PayrollFields::ATTENDANCE];
-elseif($detailed)$columns=['nip'=>'NIP','nama'=>'Nama','nama_bagian'=>'Bagian','bulan'=>'Bulan','tahun'=>'Tahun',...App\Domain\PayrollFields::ATTENDANCE,...App\Domain\PayrollFields::INCOME,...App\Domain\PayrollFields::DEDUCTIONS,...App\Domain\PayrollFields::TOTALS];
+elseif($detailed)$columns=['nip'=>'NIP','nama'=>'Nama','nama_bagian'=>'Bagian','bulan'=>'Bulan','tahun'=>'Tahun',...App\Domain\PayrollFields::ATTENDANCE,...App\Domain\PayrollFields::INCOME,...$deductionColumns,...App\Domain\PayrollFields::TOTALS];
 else $columns=['nip'=>'NIP','nama'=>'Nama','nama_bagian'=>'Bagian','bulan'=>'Bulan','tahun'=>'Tahun',...App\Domain\PayrollFields::TOTALS];
 $isNumber=static fn($f)=>isset(App\Domain\PayrollFields::numeric()[$f])||in_array($f,['t_lembur','total_tetap'],true);
 $isSummable=static fn($f)=>array_key_exists($f,$totals);
@@ -17,7 +18,7 @@ $isMoney=static fn($f)=>isset(App\Domain\PayrollFields::INCOME[$f])||isset(App\D
 $groupTotals=[];$lastGroup=null;
 ?>
 <div class="<?= $detailed?'detailed-screen':'' ?>"><?php require __DIR__.'/report-table.php'; ?></div>
-<?php if($detailed):$identity=['nip'=>'NIP','nama'=>'Nama','nama_bagian'=>'Bagian','bulan'=>'Bulan','tahun'=>'Tahun'];$printSections=['Penghasilan'=>App\Domain\PayrollFields::INCOME,'Potongan'=>App\Domain\PayrollFields::DEDUCTIONS,'Kehadiran dan Jumlah Kegiatan'=>App\Domain\PayrollFields::ATTENDANCE,'Ringkasan Penghasilan'=>App\Domain\PayrollFields::TOTALS]; ?>
+<?php if($detailed):$identity=['nip'=>'NIP','nama'=>'Nama','nama_bagian'=>'Bagian','bulan'=>'Bulan','tahun'=>'Tahun'];$printSections=['Penghasilan'=>App\Domain\PayrollFields::INCOME,'Potongan'=>$deductionColumns,'Kehadiran dan Jumlah Kegiatan'=>App\Domain\PayrollFields::ATTENDANCE,'Ringkasan Penghasilan'=>App\Domain\PayrollFields::TOTALS]; ?>
 <div class="print-only detailed-print"><?php foreach($printSections as $partTitle=>$partFields):$columns=[...$identity,...$partFields];$printHeadingTitle=$reportTitle.' - '.$partTitle;?><section class="print-report-section"><?php require __DIR__.'/report-table.php'; ?></section><?php endforeach;?></div>
 <?php endif;?><p class="legacy-report-footer">Accounting: <?=e($print['officer'])?> · Dicetak <time data-print-timestamp><?=e($print['timestamp'])?></time><?php if($type==='gapok'):?> · Total tetap adalah gaji pokok + tunjangan jabatan per bulan. Tarif harian dan tarif per satuan lembur tidak dijumlahkan.<?php elseif($type==='absensi'||$detailed):?> · Kehadiran per baris dalam hari; subtotal dan jumlah kehadiran dalam orang-hari. Lembur, infal, dan overtime dalam jumlah kegiatan.<?php endif;?></p>
 <?php endif;?></div><?php endif;?></section><?php else:?><div class="empty-state"><?=icon('print')?><strong>Pratinjau laporan Anda akan tampil di sini</strong><p>Pilih jenis laporan, tentukan cakupan, lalu klik Tampilkan.</p></div><?php endif;?>

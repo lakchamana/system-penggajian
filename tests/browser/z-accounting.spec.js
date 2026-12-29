@@ -20,16 +20,17 @@ async function dismissFeedback(page){
 async function calculate(page,overrides={}){
  return page.request.post('/api/hitung',{form:{...baseInput(overrides),_csrf:await csrf(page)}});
 }
-async function masterForm(page,month='4'){
+async function masterForm(page,month='4',gross=2420000){
  await page.goto(`/transaksi/form?bulan=${month}&tahun=2033&bagian=${QA_DEPARTMENT}`);
  await page.locator('#employee-nip').fill(QA_NIP);
  await page.locator('#employee-nip').press('Tab');
  await page.locator('#payroll-hefektif').fill('21');
  await page.locator('#payroll-hmasuk').fill('21');
- await expect(page.locator('[data-total="tpenghasilan"]')).toHaveText('Rp 2.420.000');
- await expect(page.locator('[data-payroll-subtotal="tpenghasilan"]')).toHaveText('Rp 2.420.000');
+ const display='Rp '+gross.toLocaleString('id-ID');
+ await expect(page.locator('[data-total="tpenghasilan"]')).toHaveText(display);
+ await expect(page.locator('[data-payroll-subtotal="tpenghasilan"]')).toHaveText(display);
  await expect(page.locator('[data-payroll-subtotal="tpotongan"]')).toHaveText(await page.locator('[data-total="tpotongan"]').innerText());
- expect(await page.locator('.payroll-ratio').evaluate(meter=>meter.max)).toBe(2420000);
+ expect(await page.locator('.payroll-ratio').evaluate(meter=>meter.max)).toBe(gross);
 }
 async function transactionCount(page,month='4'){
  const response=await page.request.get(`/transaksi?bulan=${month}&tahun=2033&bagian=${QA_DEPARTMENT}&q=${QA_NIP}`);
@@ -66,11 +67,11 @@ test.describe.serial('Accounting validation, confirmation and feedback',()=>{
   expect((await fixture.json()).employees.some(employee=>employee.nip===QA_NIP&&employee.kd_bagian===QA_DEPARTMENT),'Use only the reserved QA employee').toBe(true);
  });
 
- test('API ignores submitted modes, amounts and totals and validates quantities',async({page})=>{
-  const response=await calculate(page,{calculation_mode:'manual',load_defaults:'0',gapok:'-1000',t_jabatan:'not-a-number',plain:'50',lain1:'900',tpenghasilan:'tampered',tpotongan:'999999',tbersih:'999999'});
+ test('API accepts the manual deduction and ignores client rates and totals',async({page})=>{
+  const response=await calculate(page,{calculation_mode:'manual',load_defaults:'0',gapok:'-1000',t_jabatan:'not-a-number',plain:'50',arisan:'500',lain1:'900',tpenghasilan:'tampered',tpotongan:'999999',tbersih:'999999'});
   expect(response.status()).toBe(200);const result=await response.json();
-  expect(result.values).toMatchObject({gapok:'2000000',t_konsumsi:'0',lain1:'0',tpenghasilan:'2420000',tpotongan:'0',tbersih:'2420000'});
-  expect(result.calculation_version).toBe('accounting_v2');
+  expect(result.values).toMatchObject({gapok:'2000000',t_konsumsi:'0',lain1:'0',plain:'50',arisan:'0',tpenghasilan:'2420000',tpotongan:'50',tbersih:'2419950'});
+  expect(result.calculation_version).toBe('accounting_v4');
   expect(result.issues).toEqual([]);
   expect(result.confirmation_token).toMatch(/^[a-f0-9]{48}$/);
   const blanks=await calculate(page,{hijin:'',halpha:'',lembur:'',infal:'',overtime:''});
@@ -83,6 +84,10 @@ test.describe.serial('Accounting validation, confirmation and feedback',()=>{
    [{hmasuk:'22'},'attendance_exceeds_effective','hmasuk'],
    [{bulan:'2.5'},'invalid_period','bulan'],
    [{infal:'1'},'missing_required_rate','uinfal'],
+   [{plain:'-1'},'negative_amount','plain'],
+   [{plain:'1234567890123456789'},'invalid_number','plain'],
+   [{lain_lain:'-1'},'negative_amount','lain_lain'],
+   [{lain_lain:'1234567890123456789'},'invalid_number','lain_lain'],
   ];
   for(const [input,code,field] of cases){
    const rejected=await calculate(page,input);expect(rejected.status()).toBe(422);
@@ -151,19 +156,98 @@ test.describe.serial('Accounting validation, confirmation and feedback',()=>{
   expect(writes).toBe(0);expect(await transactionCount(page,'6')).toBe(0);
  });
 
- test('master other deductions feed plain without adding other income',async({page})=>{
-  await page.goto('/master/p_lain?new=1');
+ test('savings and the manual deduction flow from the form to persisted payroll and reports',async({page})=>{
+  expect((await page.request.get('/master/p_bank')).status()).toBe(404);
+  expect((await page.request.get('/master/p_lain')).status()).toBe(404);
+  await page.goto('/master/tabungan?new=1');
   await page.locator('#master-nip-toggle').click();
   await page.locator(`#master-nip-options [data-select-value="${QA_NIP}"]`).click();
   await page.locator('#master-jumlah').fill('12000');
   await page.getByRole('button',{name:'Simpan data',exact:true}).click();
   await expect(modal(page)).toBeVisible();await dismissFeedback(page);
   try{
-   const response=await calculate(page);expect(response.status()).toBe(200);
-   const result=await response.json();expect(result.values.plain).toBe('12000');expect(result.values.lain1).toBe('0');
-   expect(result.values.tbersih).toBe((BigInt(result.values.tpenghasilan)-BigInt(result.values.tpotongan)).toString());
+   await masterForm(page,'7');
+   await expect(page.locator('#payroll-tabungan')).toHaveValue('12.000');
+   await expect(page.locator('#payroll-arisan')).toHaveCount(0);
+   await expect(page.getByLabel('Pot. BPJSTK',{exact:true})).toBeVisible();
+   await page.getByLabel('Potongan lain-lain',{exact:true}).fill('5000');
+   await expect(page.locator('[data-total="tpotongan"]')).toHaveText('Rp 17.000');
+   await expect(page.locator('#payroll-plain')).toHaveValue('5.000');
+   expect(await page.locator('#payroll-form').evaluate(form=>new FormData(form).get('plain'))).toBe('5000');
+   await page.getByRole('button',{name:'Simpan penghasilan',exact:true}).click();
+   await expect(page).toHaveURL(/\/transaksi\/form\?id=\d+/);
+   await expect(page.locator('#payroll-plain')).toHaveValue('5.000');
+   await expect(page.locator('#payroll-tabungan')).toHaveValue('12.000');
+   await dismissFeedback(page);
+   const transactionUrl = page.url();
+   await page.goto('/master/tabungan?q='+QA_NIP);
+   await page.getByRole('link',{name:'Ubah '+QA_NIP,exact:true}).click();
+   await page.locator('#master-jumlah').fill('15000');
+   await page.getByRole('button',{name:'Simpan data',exact:true}).click();
+   await expect(modal(page)).toBeVisible();await dismissFeedback(page);
+   expect((await (await calculate(page)).json()).values.tabungan).toBe('15000');
+   await page.goto(transactionUrl);
+   await expect(page.locator('#payroll-tabungan')).toHaveValue('12.000');
+   await page.goto('/laporan?type=rekap_bagian&bulan=7&tahun=2033&view=1&rincian=1');
+   await expect(page.locator('.detailed-screen thead [data-field="pinjaman_bsm"]')).toHaveText('Pot. BPJSTK');
+   await expect(page.locator('.detailed-screen [data-field="arisan"]')).toHaveCount(0);
+   await expect(page.locator('.detailed-screen tfoot [data-field="tpotongan"]')).toHaveText('Rp 17.000');
+   await page.goto('/laporan?type=slip_karyawan&bulan=7&tahun=2033&nip='+QA_NIP+'&view=1');
+   await page.getByRole('button',{name:/Lihat slip/}).click();
+   const slip=page.getByRole('dialog',{name:'Pratinjau slip'});
+   await expect(slip.locator('[data-slip-field="tpotongan"]')).toHaveText('Rp 17.000');
+   await expect(slip.locator('[data-slip-field="arisan"]')).toHaveCount(0);
   }finally{
-   await page.goto('/master/p_lain?q='+QA_NIP);
+   await removeTestPayroll(page,'7');
+   await page.goto('/master/tabungan?q='+QA_NIP);
+   await page.getByRole('button',{name:'Hapus '+QA_NIP,exact:true}).click();
+   await modal(page).getByRole('button',{name:'Ya, hapus',exact:true}).click();
+   await expect(modal(page)).toBeVisible();await dismissFeedback(page);
+  }
+ });
+
+ test('allowance master and manual income keep their positions and flow into payroll and slips',async({page})=>{
+  await page.goto('/master/tunj_lain?new=1');
+  await page.locator('#master-nip-toggle').click();
+  await page.locator(`#master-nip-options [data-select-value="${QA_NIP}"]`).click();
+  await page.locator('#master-jumlah').fill('45000');
+  await page.getByRole('button',{name:'Simpan data',exact:true}).click();
+  await expect(modal(page)).toBeVisible();await dismissFeedback(page);
+  try {
+   await masterForm(page,'8',2465000);
+   const labels=page.locator('.payroll-income .payroll-field label').nth(5).locator('xpath=../following-sibling::div/label');
+   for(const width of [1600,390]){
+    await page.setViewportSize({width,height:844});
+    await expect(labels).toHaveText(['T. Kelebihan Jam Mengajar / KJM','Tunjangan Overtime','Tunjangan Lain-lain','Penghasilan lain-lain']);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+   }
+   await expect(page.locator('#payroll-lain1')).toHaveValue('45.000');
+   await page.getByLabel('Penghasilan lain-lain',{exact:true}).fill('5000');
+   await page.getByLabel('Potongan lain-lain',{exact:true}).fill('1000');
+   await expect(page.locator('[data-total="tbersih"]')).toHaveText('Rp 2.469.000');
+   expect(await page.locator('#payroll-form').evaluate(form=>new FormData(form).get('lain_lain'))).toBe('5000');
+   await page.getByRole('button',{name:'Simpan penghasilan',exact:true}).click();
+   await expect(page).toHaveURL(/\/transaksi\/form\?id=\d+/);
+   const transactionUrl=page.url();
+   await dismissFeedback(page);
+   await page.goto('/master/tunj_lain?q='+QA_NIP);
+   await page.getByRole('link',{name:'Ubah '+QA_NIP,exact:true}).click();
+   await page.locator('#master-jumlah').fill('50000');
+   await page.getByRole('button',{name:'Simpan data',exact:true}).click();
+   await expect(modal(page)).toBeVisible();await dismissFeedback(page);
+   expect((await (await calculate(page)).json()).values.lain1).toBe('50000');
+   await page.goto(transactionUrl);
+   await expect(page.locator('#payroll-lain1')).toHaveValue('45.000');
+   await expect(page.locator('#payroll-lain_lain')).toHaveValue('5.000');
+   await page.goto('/laporan?type=slip_karyawan&bulan=8&tahun=2033&nip='+QA_NIP+'&view=1');
+   await page.getByRole('button',{name:/Lihat slip/}).click();
+   const slip=page.getByRole('dialog',{name:'Pratinjau slip'});
+   await expect(slip.locator('[data-slip-field="lain1"]')).toHaveText('Rp 45.000');
+   await expect(slip.locator('[data-slip-field="lain_lain"]')).toHaveText('Rp 5.000');
+   await expect(slip.locator('[data-slip-field="tbersih"]')).toHaveText('Rp 2.469.000');
+  }finally{
+   await removeTestPayroll(page,'8');
+   await page.goto('/master/tunj_lain?q='+QA_NIP);
    await page.getByRole('button',{name:'Hapus '+QA_NIP,exact:true}).click();
    await modal(page).getByRole('button',{name:'Ya, hapus',exact:true}).click();
    await expect(modal(page)).toBeVisible();await dismissFeedback(page);

@@ -13,11 +13,11 @@ $masterLinks=[
  'tunj_infal'=>'Data Infal',
  'tunj_overtime'=>'Data Overtime',
  'tunj_jam'=>'Data Kelebihan Mengajar',
+ 'tunj_lain'=>App\Domain\PayrollFields::INCOME['lain1'],
  'p_anak'=>'Potongan Anak',
- 'p_bjbs'=>'Potongan BPJS',
+ 'p_bjbs'=>App\Domain\PayrollFields::BPJSTK_LABEL,
  'p_lunak'=>'Potongan Pinjaman Lunak',
- 'p_bank'=>'Potongan Pinjaman Bank',
- 'p_lain'=>'Potongan Lain-lain',
+ 'tabungan'=>'Tabungan',
 ];
 $reportLinks=[
  'slip_karyawan'=>'Slip Gaji',
@@ -48,7 +48,7 @@ $navGroups=[
 $flashMessages=$_SESSION['flash']??[];unset($_SESSION['flash']);
 $brandLogo=url('public/assets/mutiara-hikmah-slip.jpg');
 ?>
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="app-base-path" content="<?=e(app_base_path())?>"><meta name="csrf-token" content="<?=e(csrf_token())?>"><meta name="theme-color" content="#0B6B43"><title><?=e($title??'Penggajian')?> · Mutiara Hikmah</title><link rel="icon" type="image/jpeg" href="<?=e($brandLogo)?>"><link rel="stylesheet" href="<?=e(url('public/assets/vendor/bootstrap.min.css'))?>"><link rel="stylesheet" href="<?=e(url('public/assets/app.css',['v'=>(string)filemtime(BASE_PATH.'/public/assets/app.css')]))?>"><?php if($isEmployee || $currentPath==='/akun-karyawan'):?><link rel="stylesheet" href="<?=e(url('public/assets/employee.css',['v'=>(string)filemtime(BASE_PATH.'/public/assets/employee.css')]))?>"><?php endif;?><?php if($isEmployeeSlip || $isSlipReport):?><link rel="stylesheet" href="<?=e(url('public/assets/slip.css',['v'=>(string)filemtime(BASE_PATH.'/public/assets/slip.css')]))?>"><?php endif;?></head><body<?=$isPayrollForm?' class="payroll-page"':''?>>
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="app-base-path" content="<?=e(app_base_path())?>"><meta name="csrf-token" content="<?=e(csrf_token())?>"><meta name="theme-color" content="#0B6B43"><title><?=e($title??'Penggajian')?> · Mutiara Hikmah</title><?php require __DIR__.'/favicon.php'; ?><link rel="stylesheet" href="<?=e(url('public/assets/vendor/bootstrap.min.css'))?>"><link rel="stylesheet" href="<?=e(url('public/assets/app.css',['v'=>(string)filemtime(BASE_PATH.'/public/assets/app.css')]))?>"><?php if($isEmployee || $currentPath==='/akun-karyawan'):?><link rel="stylesheet" href="<?=e(url('public/assets/employee.css',['v'=>(string)filemtime(BASE_PATH.'/public/assets/employee.css')]))?>"><?php endif;?><?php if($isEmployeeSlip || $isSlipReport):?><link rel="stylesheet" href="<?=e(url('public/assets/slip.css',['v'=>(string)filemtime(BASE_PATH.'/public/assets/slip.css')]))?>"><?php endif;?></head><body<?=$isPayrollForm?' class="payroll-page"':''?>>
 <a class="skip-link" href="#main-content">Lewati navigasi</a>
 <?php if(!$isPayrollForm):?>
 <button class="sidebar-overlay" aria-label="Tutup navigasi" data-sidebar-close></button>

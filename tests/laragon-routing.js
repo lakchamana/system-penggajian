@@ -10,10 +10,9 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const masterItems = [
   ['bagian', 'Data Bagian'],
   ['tunj_konsumsi', 'Data Konsumsi'], ['tunj_infal', 'Data Infal'],
-  ['tunj_overtime', 'Data Overtime'], ['tunj_jam', 'Data Kelebihan Mengajar'],
-  ['p_anak', 'Potongan Anak'], ['p_bjbs', 'Potongan BPJS'],
-  ['p_lunak', 'Potongan Pinjaman Lunak'], ['p_bank', 'Potongan Pinjaman Bank'],
-  ['p_lain', 'Potongan Lain-lain']
+  ['tunj_overtime', 'Data Overtime'], ['tunj_jam', 'Data Kelebihan Mengajar'], ['tunj_lain', 'Tunjangan Lain-lain'],
+  ['p_anak', 'Potongan Anak'], ['p_bjbs', 'Pot. BPJSTK'],
+  ['p_lunak', 'Potongan Pinjaman Lunak'], ['tabungan', 'Tabungan']
 ];
 const reportItems = [
   ['slip_karyawan', 'Slip Gaji'], ['slip_bagian', 'Slip Gaji per Bagian'],
@@ -124,6 +123,21 @@ async function availablePort() {
   const port = server.address().port;
   await new Promise(resolve => server.close(resolve));
   return port;
+}
+
+async function verifyFavicons(page, base, prefix, verifyAssets = false) {
+  for (const size of [16, 32]) {
+    const asset = `/public/assets/favicon-${size}.png`;
+    await expect(page.locator(`link[rel=icon][sizes="${size}x${size}"]`)).toHaveAttribute('href', prefix + asset);
+    if (verifyAssets) {
+      const response = await page.request.get(base + asset);
+      expect(response.ok()).toBeTruthy();
+      expect(response.headers()['content-type']).toContain('image/png');
+      const png = await response.body();
+      expect(png.readUInt32BE(16)).toBe(size);
+      expect(png.readUInt32BE(20)).toBe(size);
+    }
+  }
 }
 
 async function verifySearchAndReportLayout(page, base, folder) {
@@ -263,14 +277,17 @@ async function verify(browser, folder) {
     await page.goto(base + '/');
     await expect(page).toHaveURL(base + '/karyawan/login');
     await expect(page.getByLabel('NIP', { exact: true })).toBeVisible();
+    await verifyFavicons(page, base, prefix, true);
     await page.goto(base + '/admin');
     await expect(page).toHaveURL(base + '/admin/login');
+    await verifyFavicons(page, base, prefix);
     await expect(page.locator('.auth-form')).toHaveAttribute('action', prefix + '/admin/login');
     await page.getByLabel('ID pengguna', { exact: true }).fill('qa_penggajian');
     await page.getByLabel('Kata sandi', { exact: true }).fill('Qa!Payroll-2026-Local');
     await page.getByRole('button', { name: 'Masuk ke ruang kerja' }).click();
     await expect(page).toHaveURL(base + '/admin');
     await expect(page.getByRole('heading', { name: 'Dashboard Penggajian.' })).toBeVisible();
+    await verifyFavicons(page, base, prefix);
     await expect(page.locator('.main-nav > .nav-item-link.active')).toHaveAttribute('href', prefix + '/admin');
     await verifySidebar(page, base, folder);
     await verifySearchAndReportLayout(page, base, folder);

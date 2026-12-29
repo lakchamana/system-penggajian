@@ -14,11 +14,11 @@ try{
     $nip='000000000000009';
     $db->prepare('INSERT INTO karyawan(nip,nama,kd_bagian,gapok,t_jabatan,t_harian,t_lembur) VALUES(?,?,?,?,?,?,?)')->execute([$nip,'Fixture kalkulasi','TCALC','1000000','200000','20001','7500']);
     foreach(['tunj_konsumsi'=>'12000','tunj_infal'=>'12500','tunj_overtime'=>'8000'] as $t=>$v)$db->prepare("INSERT INTO `$t`(kd_bagian,jumlah) VALUES(?,?)")->execute(['TCALC',$v]);
-    foreach(['p_bjbs'=>'50000','p_bank'=>'30000','p_lunak'=>'100000','p_anak'=>'25000','p_lain'=>'11111'] as $t=>$v)$db->prepare("INSERT INTO `$t`(nip,jumlah) VALUES(?,?)")->execute([$nip,$v]);
+    foreach(['p_bjbs'=>'50000','p_bank'=>'30000','p_lunak'=>'100000','p_anak'=>'25000','p_lain'=>'11111','tabungan'=>'15000','tunj_lain'=>'32000'] as $t=>$v)$db->prepare("INSERT INTO `$t`(nip,jumlah) VALUES(?,?)")->execute([$nip,$v]);
     $db->prepare('INSERT INTO tunj_jam(nip,jumlah,tarip) VALUES(?,?,?)')->execute([$nip,'3','25000']);
     $input=array_fill_keys(array_keys(PayrollFields::numeric()),'0');$input=[...$input,'nip'=>$nip,'bulan'=>'2','tahun'=>'2024','hefektif'=>'21','hmasuk'=>'18','hijin'=>'2','halpha'=>'1','lembur'=>'3','infal'=>'2','overtime'=>'4','lain_lain'=>'8000','lain1'=>'4444','makan'=>'7000','cash_bon'=>'3000','tabungan'=>'1000','plain'=>'2000'];
     $calculator=new PayrollCalculator();$evaluation=$calculator->evaluate($input,true);$actual=$evaluation['values'];
-    $expected=['gapok'=>'1000000','t_jabatan'=>'200000','t_harian'=>'420021','t_konsumsi'=>'216000','ulembur'=>'22500','uinfal'=>'25000','uovertime'=>'32000','kelebihan'=>'75000','pinjaman_bsm'=>'50000','arisan'=>'30000','pinjaman_lunak'=>'100000','p_anak'=>'25000','plain'=>'11111','lain1'=>'0','lain_lain'=>'0','makan'=>'0','cash_bon'=>'0','tabungan'=>'0','absensi'=>'50003','tpenghasilan'=>'1990521','tpotongan'=>'266114','tbersih'=>'1724407'];
+    $expected=['gapok'=>'1000000','t_jabatan'=>'200000','t_harian'=>'420021','t_konsumsi'=>'216000','ulembur'=>'22500','uinfal'=>'25000','uovertime'=>'32000','kelebihan'=>'75000','pinjaman_bsm'=>'50000','arisan'=>'0','pinjaman_lunak'=>'100000','p_anak'=>'25000','plain'=>'2000','lain1'=>'32000','lain_lain'=>'8000','makan'=>'0','cash_bon'=>'0','tabungan'=>'15000','absensi'=>'50003','tpenghasilan'=>'2030521','tpotongan'=>'242003','tbersih'=>'1788518'];
     foreach($expected as $f=>$v){if($actual[$f]!==$v)throw new RuntimeException("Unexpected master binding or amount: $f");$checks++;}
     // Demonstrate that the storage conversion is SQL rounding, not truncation.
     if(PayrollCalculator::round('50002.5')!=='50003')throw new RuntimeException('Half-rupiah storage conversion differs.');$checks++;
@@ -52,8 +52,13 @@ try{
     $checks++;
     $db->prepare('DELETE FROM tunj_infal WHERE kd_bagian=?')->execute(['TCALC']);
     if($calculator->evaluate([...$input,'infal'=>'0'],true)['values']['uinfal']!=='0')throw new RuntimeException('Unused missing rate must not create an amount.');$checks++;
-    $db->prepare('DELETE FROM p_lain WHERE nip=?')->execute([$nip]);
-    $withoutOptional=$calculator->evaluate([...$input,'infal'=>'0'],true);
-    if($withoutOptional['values']['plain']!=='0'||$withoutOptional['values']['lain1']!=='0')throw new RuntimeException('Missing optional deduction or unsourced income must be zero.');$checks++;
+    $db->prepare('UPDATE tabungan SET jumlah=0 WHERE nip=?')->execute([$nip]);
+    if($calculator->evaluate([...$input,'infal'=>'0'],true)['values']['tabungan']!=='0')throw new RuntimeException('Explicit zero savings must be valid.');$checks++;
+    $db->prepare('DELETE FROM tabungan WHERE nip=?')->execute([$nip]);
+    $db->prepare('UPDATE tunj_lain SET jumlah=0 WHERE nip=?')->execute([$nip]);
+    if($calculator->evaluate([...$input,'infal'=>'0'],true)['values']['lain1']!=='0')throw new RuntimeException('Explicit zero allowance must be valid.');$checks++;
+    $db->prepare('DELETE FROM tunj_lain WHERE nip=?')->execute([$nip]);
+    $withoutOptional=$calculator->evaluate([...$input,'infal'=>'0','plain'=>'','lain_lain'=>''],true);
+    if($withoutOptional['values']['plain']!=='0'||$withoutOptional['values']['tabungan']!=='0'||$withoutOptional['values']['lain1']!=='0'||$withoutOptional['values']['lain_lain']!=='0')throw new RuntimeException('Missing optional rates and blank manual inputs must be zero.');$checks++;
     echo "PASS: $checks master/rate/binding/rounding integration checks; test transaction rolled back.\n";
 }finally{$db->rollBack();}

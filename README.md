@@ -126,7 +126,7 @@ Cadangkan database terlebih dahulu ke lokasi privat di `storage/`. Setelah kode 
 php scripts/migrate-accounting.php
 ```
 
-Migrasi ini idempoten: menambahkan `calculation_version` dan `calculation_snapshot` hanya jika belum ada. Nominal, 32 kolom sumber, identitas transaksi, dan arsip tidak dihitung ulang. Transaksi lama diberi versi `legacy_v1`; transaksi baru atau perubahan komponen yang dihitung ulang memakai `accounting_v2`. Installer baru sudah menjalankan migrasi metadata ini secara otomatis.
+Migrasi ini menambahkan `calculation_version` dan `calculation_snapshot` hanya jika belum ada. Nominal, 32 kolom sumber, identitas transaksi, dan arsip tetap tersimpan. Histori mempertahankan versi yang tercatat. Transaksi baru atau perubahan perhitungan memakai `accounting_v4`. Installer baru menjalankan migrasi metadata ini secara otomatis.
 
 Baseline audit serta backup lokal berada di `storage/audit/` dan `storage/exports/`; keduanya diabaikan Git dan dilindungi dari akses HTTP. Jika baseline audit lokal sudah tersedia, jalankan `php scripts/verify-accounting-baseline.php` untuk membandingkan checksum kolom asli sebelum/sesudah pembaruan. Skrip tersebut membaca database dan menulis hasil verifikasi ke direktori audit privat.
 
@@ -201,7 +201,9 @@ Halaman **Data & Migrasi** menyediakan inventaris tabel, status pemetaan, pencar
 
 Server menghitung ulang komponen dan total ketika transaksi baru disimpan atau kehadiran dikoreksi. Simpan tanpa perubahan kehadiran tidak menulis ulang transaksi. Satu NIP hanya dapat memiliki satu transaksi untuk setiap periode.
 
-Pada `accounting_v2`, nominal setiap komponen dibulatkan ke rupiah sebelum dijumlahkan. Gaji bersih adalah bruto dikurangi total potongan. Makan siang, Cash bon, Tabungan, Penghasilan lain-lain, dan Tunjangan lain bernilai Rp0 pada transaksi baru. Saat kehadiran dikoreksi, kelima komponen ini memakai nominal yang sudah tersimpan. Master Potongan Lain-lain mengisi komponen potongan dengan nama yang sama.
+Pada `accounting_v4`, nominal setiap komponen dibulatkan ke rupiah sebelum dijumlahkan. Gaji bersih adalah bruto dikurangi total potongan. Transaksi baru mengambil Tabungan dan Tunjangan Lain-lain dari master per NIP, dengan Rp0 jika belum ada entri. Isi Penghasilan lain-lain dan Potongan lain-lain langsung di formulir transaksi. Jika perubahan hanya pada nominal manual, sistem memakai komponen yang sudah tersimpan untuk menyesuaikan bruto, potongan, dan gaji bersih. Pinjaman bank tersedia pada rincian histori yang mencatat potongan tersebut.
+
+Untuk instalasi lama, jalankan `php scripts/migrate-tunj-lain.php` setelah memastikan koneksi database tujuan. Skrip menyiapkan Master Tunjangan Lain-lain dan menyelaraskan aturan pencocokan NIP dengan tabel karyawan. Installer menjalankannya pada instalasi baru.
 
 Dashboard menghitung penerima berdasarkan NIP unik yang benar-benar memiliki transaksi pada periode/bagian terpilih. Rekap gaji pokok menjumlahkan gaji pokok + jabatan. Tarif harian dan lembur ditampilkan sebagai tarif.
 

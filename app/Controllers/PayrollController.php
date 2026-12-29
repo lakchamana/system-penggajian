@@ -67,7 +67,7 @@ final class PayrollController extends Controller
         if (is_string($snapshot)) $snapshot = json_decode($snapshot, true);
         if ($isPost) {
             $this->validatePayrollCsrf();
-            $editable = array_keys(PayrollFields::ATTENDANCE);
+            $editable = array_keys(PayrollFields::ATTENDANCE + PayrollFields::MANUAL_AMOUNTS);
             if (!$id) $editable = [...$editable, 'nip', 'bulan', 'tahun', 'bagian'];
             foreach ($editable as $field) {
                 if (array_key_exists($field, $_POST)) $values[$field] = is_scalar($_POST[$field]) || $_POST[$field] === null ? $_POST[$field] : '';

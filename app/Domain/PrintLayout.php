@@ -7,15 +7,15 @@ final class PrintLayout {
     public const INCOME = [
         'gapok'=>'Gaji Pokok', 't_jabatan'=>'T. Jabatan',
         't_harian'=>'T. Harian', 't_konsumsi'=>'T. Konsumsi',
-        'ulembur'=>'Lembur', 'uinfal'=>'Infal', 'uovertime'=>'Overtime',
-        'lain_lain'=>'Lain-lain', 'lain1'=>'Tunjangan Lain',
-        'kelebihan'=>'Lebih Jam Mengajar',
+        'ulembur'=>'Lembur', 'uinfal'=>'Infal',
+        'kelebihan'=>PayrollFields::INCOME['kelebihan'], 'uovertime'=>PayrollFields::INCOME['uovertime'],
+        'lain1'=>PayrollFields::INCOME['lain1'], 'lain_lain'=>PayrollFields::INCOME['lain_lain'],
     ];
     public const DEDUCTIONS = [
         'makan'=>'Makan Siang', 'cash_bon'=>'Cash Bon',
         'pinjaman_lunak'=>'Pinjaman Lunak', 'absensi'=>'Absensi',
         'tabungan'=>'Tabungan', 'arisan'=>'Pinjaman BANK',
-        'pinjaman_bsm'=>'Potongan BPJSKET', 'p_anak'=>'Potongan Pend. Anak',
+        'pinjaman_bsm'=>PayrollFields::BPJSTK_LABEL, 'p_anak'=>'Potongan Pend. Anak',
         'plain'=>'Potongan Lain-lain',
     ];
 

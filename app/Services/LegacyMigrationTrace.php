@@ -10,6 +10,8 @@ final class LegacyMigrationTrace
 {
     private array $tables = [];
     private array $targets = [];
+    private array $targetRowsById = [];
+    private array $targetRowsByFirstKey = [];
     private array $ledger = [];
     private array $runs = [];
     private array $audit = [];
@@ -140,7 +142,7 @@ final class LegacyMigrationTrace
             $rows = $this->matching($name,$key,$value);
             $traces = array_map(fn($record)=>$this->trace($name,$record),$rows);
             $local = array_values(array_filter($this->targets($target),static fn($row)=>(string)($row[$key] ?? '')===$value));
-            $title = MasterModules::all()[$target]['title'] ?? ($target === 'tabungan' ? 'Tabungan' : $target);
+            $title = MasterModules::all()[$target]['title'] ?? (['p_bank'=>'Pinjaman Bank (histori)','p_lain'=>'Potongan Lain-lain (histori)'][$target] ?? $target);
             $status=$table === null ? 'source_absent' : ((int)$table['row_count'] === 0 ? 'source_empty' : ($rows ? 'available' : 'no_employee_row'));
             $states=array_column($traces,'status');
             if($states)$status=array_intersect($states,['problems','conflict','missing','ambiguous'])?'problems':(in_array('local_deleted',$states,true)?'local_deleted':(in_array('local_changed',$states,true)?'local_changed':'mapped'));
@@ -207,20 +209,15 @@ final class LegacyMigrationTrace
         $source=$this->normalized($name,$record['values']);$current=null;$status='archive_only';$ledger=null;
         if ($target) {
             $candidates=[];$key=$spec['key'] ?? null;
-            foreach ($this->targets($target) as $row) {
-                $keys=is_array($key)?$key:($key ? [$key] : ($target==='penghasilan'?['nip','bulan','tahun']:[]));
-                if (!$keys) continue;
-                $matches=true;
-                foreach($keys as $field) {
-                    $a=$source[$field] ?? null;$b=$row[$field] ?? null;
-                    if(in_array($field,['bulan','tahun'],true) && $a!==null && $b!==null) {$a=(string)(int)$a;$b=(string)(int)$b;}
-                    if($a!==$b && (string)$a!==(string)$b){$matches=false;break;}
-                }
-                if($matches)$candidates[]=$row;
-            }
             $ledger=$this->ledgerRow($name,$record,$source);
-            if(isset($ledger['target_id']))foreach($this->targets($target) as $row)if((string)$row['id']===(string)$ledger['target_id']){$current=$row;break;}
-            if(!$ledger && count($candidates)===1)$current=$candidates[0];
+            if (isset($ledger['target_id'])) {
+                $current = $this->targetById($target, (string)$ledger['target_id']);
+            }
+            if ($current === null) {
+                $keys = is_array($key) ? $key : ($key ? [$key] : ($target === 'penghasilan' ? ['nip','bulan','tahun'] : []));
+                $candidates = $this->targetCandidates($target, $keys, $source);
+                if (!$ledger && count($candidates) === 1) $current = $candidates[0];
+            }
             if($current) {
                 $status=$this->sameMapped($name,$source,$current)?'mapped':($ledger && $this->locallyChanged($name,$current,$ledger)?'local_changed':'conflict');
                 if(($ledger['outcome'] ?? '')==='exception')$status='problems';
@@ -246,9 +243,46 @@ final class LegacyMigrationTrace
     private function targets(string $target): array
     {
         if(isset($this->targets[$target]))return $this->targets[$target];
-        $allowed=[...array_keys(MasterModules::all()),'penghasilan','tabungan'];
+        $allowed=[...array_keys(MasterModules::all()),'penghasilan','p_bank','p_lain'];
         if(!in_array($target,$allowed,true))return [];
         return $this->targets[$target]=$this->db->query("SELECT * FROM `$target` ORDER BY id")->fetchAll();
+    }
+
+    private function targetById(string $target, string $id): ?array
+    {
+        $this->targetRowsById[$target] ??= array_column($this->targets($target), null, 'id');
+        return $this->targetRowsById[$target][$id] ?? null;
+    }
+
+    private function targetCandidates(string $target, array $keys, array $source): array
+    {
+        if ($keys === []) return [];
+
+        $firstKey = $keys[0];
+        $rows = $this->targets($target);
+        if (!in_array($firstKey, ['bulan', 'tahun'], true)) {
+            if (!isset($this->targetRowsByFirstKey[$target][$firstKey])) {
+                $index = [];
+                foreach ($rows as $row) {
+                    $index[(string)($row[$firstKey] ?? '')][] = $row;
+                }
+                $this->targetRowsByFirstKey[$target][$firstKey] = $index;
+            }
+            $rows = $this->targetRowsByFirstKey[$target][$firstKey][(string)($source[$firstKey] ?? '')] ?? [];
+        }
+
+        return array_values(array_filter($rows, static function (array $row) use ($keys, $source): bool {
+            foreach ($keys as $field) {
+                $sourceValue = $source[$field] ?? null;
+                $targetValue = $row[$field] ?? null;
+                if (in_array($field, ['bulan', 'tahun'], true) && $sourceValue !== null && $targetValue !== null) {
+                    $sourceValue = (int)$sourceValue;
+                    $targetValue = (int)$targetValue;
+                }
+                if ((string)$sourceValue !== (string)$targetValue) return false;
+            }
+            return true;
+        }));
     }
 
     private function matching(string $name,string $field,string $value): array
@@ -340,7 +374,9 @@ final class LegacyMigrationTrace
         return match($target) {
             'tunj_harian'=>'Tarif harian untuk perhitungan aplikasi berasal dari karyawan.t_harian; tabel ini tetap dipertahankan sesuai sumber.',
             'tunj_lembur'=>'Tarif lembur untuk perhitungan aplikasi berasal dari karyawan.t_lembur; tabel ini tetap dipertahankan sesuai sumber.',
-            'tabungan'=>'Nilai tabungan historis berada pada transaksi penghasilan. Tabel sumber dipertahankan; perhitungan otomatis saat ini tidak mengambil nilai dari tabel ini.',
+            'tabungan'=>'Master Tabungan mengisi transaksi baru. Transaksi tersimpan memakai nominal yang tercatat pada transaksi.',
+            'p_bank'=>'Pinjaman bank tersedia pada data historis yang mencatat nominalnya.',
+            'p_lain'=>'Potongan lain-lain diisi langsung pada transaksi. Data master lama tetap tersedia untuk penelusuran.',
             'penghasilan'=>'Seluruh komponen transaksi dipertahankan sebagai nilai historis, tanpa dihitung ulang.',
             default=>''
         };

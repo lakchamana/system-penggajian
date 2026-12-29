@@ -11,8 +11,9 @@ final class MasterModules {
             $m['tunj_'.$key]=['title'=>'Tunjangan '.$label,'singular'=>'tarif tunjangan','group'=>'tunjangan','key'=>'kd_bagian','table'=>'tunj_'.$key,'fields'=>['kd_bagian'=>'Bagian','jumlah'=>'Nominal tarif']];
         }
         $m['tunj_jam']=['title'=>'Kelebihan Mengajar','singular'=>'kelebihan mengajar','group'=>'tunjangan','key'=>'nip','table'=>'tunj_jam','fields'=>['nip'=>'Karyawan','jumlah'=>'Kelebihan jam','tarip'=>'Tarif']];
-        foreach (['anak'=>'Pendidikan Anak','bjbs'=>'BJBS / BPJSKET','bank'=>'Pinjaman Bank','lunak'=>'Pinjaman Lunak','lain'=>'Lain-lain'] as $key=>$label) {
-            $m['p_'.$key]=['title'=>'Potongan '.$label,'singular'=>'potongan','group'=>'potongan','key'=>'nip','table'=>'p_'.$key,'fields'=>['nip'=>'Karyawan','jumlah'=>'Nominal potongan']];
+        $m['tunj_lain']=['title'=>PayrollFields::INCOME['lain1'],'singular'=>'tunjangan lain-lain','group'=>'tunjangan','key'=>'nip','table'=>'tunj_lain','fields'=>['nip'=>'Karyawan','jumlah'=>'Nominal tunjangan']];
+        foreach (['p_anak'=>'Potongan Pendidikan Anak','p_bjbs'=>PayrollFields::BPJSTK_LABEL,'p_lunak'=>'Potongan Pinjaman Lunak','tabungan'=>'Tabungan'] as $table=>$label) {
+            $m[$table]=['title'=>$label,'singular'=>$table==='tabungan'?'tabungan':'potongan','group'=>'potongan','key'=>'nip','table'=>$table,'fields'=>['nip'=>'Karyawan','jumlah'=>'Nominal potongan']];
         }
         return $m;
     }

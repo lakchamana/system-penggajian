@@ -147,11 +147,11 @@ document.addEventListener('DOMContentLoaded', function () {
    const sources=data.snapshot?.sources;
    const hasRates=Boolean(sources&&Object.keys(sources).length);
    rateSummary.textContent=hasRates
-    ? (data.unchanged?'Tarif saat transaksi disimpan':'Tarif Master untuk perhitungan ini')
+    ? (data.unchanged||data.snapshot?.mode==='manual_adjustment'?'Tarif saat transaksi disimpan':'Tarif Master untuk perhitungan ini')
     : storedRateSummary;
    for(const row of rateRows){
     const value=sources?.[row.dataset.rateTable]?.[row.dataset.rateField];
-    row.hidden=!hasRates;
+    row.hidden=!hasRates||(row.hasAttribute('data-rate-optional')&&!sources?.[row.dataset.rateTable]);
     row.querySelector('span').textContent=value==null?'Belum diatur':rupiah(value);
    }
    tokenInput.value=data.confirmation_token||'';
@@ -189,7 +189,7 @@ document.addEventListener('DOMContentLoaded', function () {
    issues:data.issues||[],confirmation:true,
   });
   form.addEventListener('input',event=>{
-   if(!event.target.matches('[data-payroll-quantity],[name=bulan],[name=tahun],[name=nip],[name=bagian]'))return;
+   if(!event.target.matches('[data-payroll-quantity],[data-payroll-manual],[name=bulan],[name=tahun],[name=nip],[name=bagian]'))return;
    clearTimeout(timer);
    revision++;
    abortController?.abort();
@@ -199,6 +199,11 @@ document.addEventListener('DOMContentLoaded', function () {
    if(employeeSelection&&!employeeSelection.isValid()){
     restoreResults();
     status.textContent='Pilih karyawan';
+    return;
+   }
+   if(form.querySelector('[data-payroll-manual]:invalid')){
+    restoreResults();
+    status.textContent='Periksa nominal manual';
     return;
    }
    if(!/[1-9]/.test(effective.value)||form.querySelector('[data-payroll-quantity]:invalid,#form-year:invalid')){

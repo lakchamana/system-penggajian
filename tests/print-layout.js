@@ -108,6 +108,10 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await expect(viewer.locator('.salary-slip-accounting')).toContainText(fixture.officer);
     await expect(viewer.locator('.salary-slip-identity')).toContainText(fixture.first.name);
     for (const [field, value] of Object.entries(fixture.first.numbers)) {
+      if (field === 'arisan' && BigInt(value) === 0n) {
+        await expect(viewer.locator('[data-slip-field="arisan"]')).toHaveCount(0);
+        continue;
+      }
       const attendance = ['hefektif','hmasuk','hijin','halpha','lembur','infal','overtime'].includes(field);
       const attribute = attendance ? 'data-slip-quantity' : 'data-slip-field';
       const expected = attendance ? value : value.startsWith('-') ? '-Rp ' + currency(value).slice(1) : 'Rp ' + currency(value);

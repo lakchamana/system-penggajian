@@ -71,7 +71,7 @@ try {
     $values += ['nip' => '00001', 'bulan' => '10', 'tahun' => '2026'];
     $values['hefektif'] = $values['hmasuk'] = '21';
     $calculated = (new PayrollCalculator())->fromInput($values, true);
-    ensure($calculated['p_anak'] === '3000' && $calculated['pinjaman_lunak'] === '3000' && $calculated['pinjaman_bsm'] === '3000' && $calculated['arisan'] === '3000' && $calculated['plain'] === '3000', 'Imported deduction masters feed correct runtime fields');
+    ensure($calculated['p_anak'] === '3000' && $calculated['pinjaman_lunak'] === '3000' && $calculated['pinjaman_bsm'] === '3000' && $calculated['tabungan'] === '3000' && $calculated['arisan'] === '0' && $calculated['plain'] === '0', 'Imported deduction masters feed active runtime fields');
     ensure($calculated['t_konsumsi'] === '63000' && $calculated['kelebihan'] === '7500000', 'Department and teaching masters feed runtime');
     $backupPath = BASE_PATH . '/storage/qa/migration/backup-' . bin2hex(random_bytes(4));
     $backup = LegacyMigrationBackup::create($db, $backupPath);

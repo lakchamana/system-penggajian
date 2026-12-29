@@ -76,6 +76,10 @@ try{
                 foreach($slips as $slip){$nip=$slip->getAttribute('data-slip-nip');reportCheck(isset($byNip[$nip]),'slip scope');$row=$byNip[$nip];
                     foreach([...array_keys(PayrollFields::INCOME),...array_keys(PayrollFields::DEDUCTIONS),...array_keys(PayrollFields::TOTALS)] as $field){
                         $amount=$xpath->query('.//*[@data-slip-field="'.$field.'"]',$slip)->item(0);
+                        if ($field === 'arisan' && bccomp((string)($row[$field] ?? '0'), '0', 0) === 0) {
+                            reportCheck($amount === null, 'slip omits empty historical bank deduction');
+                            continue;
+                        }
                         $expected=reportMoney($row[$field]);
                         reportCheck(trim($amount?->textContent??'')===$expected,'slip component '.$field);
                     }

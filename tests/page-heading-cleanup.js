@@ -47,14 +47,14 @@ module.exports = async function verifyCleanHeadings(page, base, fixture, output)
     await expect(page.locator('.page-heading h1')).toHaveText('Slip per Karyawan.');
     await expect(sidebar.locator('a[aria-current=page]')).toHaveText('Slip Gaji');
   }
-  const modules = ['bagian', 'karyawan', 'tunj_konsumsi', 'tunj_lembur', 'tunj_infal', 'tunj_overtime', 'tunj_jam', 'p_anak', 'p_bjbs', 'p_bank', 'p_lunak', 'p_lain'];
+  const modules = ['bagian', 'karyawan', 'tunj_konsumsi', 'tunj_lembur', 'tunj_infal', 'tunj_overtime', 'tunj_jam', 'tunj_lain', 'p_anak', 'p_bjbs', 'p_lunak', 'tabungan'];
   for (const module of modules) {
     await page.goto(base + '/master/' + module);
     await checkHeading();
     await expect(page.locator('.page-heading p')).toHaveCount(0);
     if (module === 'tunj_konsumsi') await expect(page.getByRole('button', { name: 'Simpan tarif konsumsi' })).toBeVisible();
     else await expect(page.locator('.page-heading > a')).toBeVisible();
-    if (module === 'p_lain') await expect(page.getByText('Jumlah ini dipakai sekali sebagai Potongan Lain-lain saat menghitung gaji baru.')).toBeVisible();
+    if (module === 'tabungan') await expect(page.getByText('Nominal tabungan per karyawan digunakan pada transaksi baru.')).toBeVisible();
   }
   for (const route of ['/admin', '/transaksi', '/transaksi/form', '/transaksi/form?id=' + fixture.first.id, '/profil', '/migrasi', '/arsip?table=qa_print_archive']) {
     await page.goto(base + route);

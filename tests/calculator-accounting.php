@@ -22,7 +22,7 @@ $rejects = static function (callable $work, string $code, string $field) use ($c
 };
 $base = [...array_fill_keys(array_keys(PayrollFields::numeric()), '0'), 'hefektif' => '21', 'hmasuk' => '21', 'gapok' => '1000000', 'bulan' => '02', 'tahun' => '2024'];
 $result = $calculator->evaluate($base);
-$check($result['calculation_version'] === 'accounting_v2', 'New transaction has explicit calculation version');
+$check($result['calculation_version'] === 'accounting_v4', 'New transaction has explicit calculation version');
 $check($result['values']['tbersih'] === '1000000', 'Integer values are exact');
 $check(in_array('manual_override', array_column($result['issues'], 'code'), true), 'Manual values require review');
 $check($result === $calculator->evaluate($base), 'Evaluation and snapshot are deterministic');
@@ -48,7 +48,7 @@ $check($preserved['values']['cash_bon'] === null, 'Unchanged legacy NULL remains
 $check($preserved['values']['tbersih'] === '1000000' && $preserved['calculation_version'] === 'legacy_v1', 'No-op legacy edit preserves stored total and version');
 $check($preserved['issues'] === [], 'No-op edit does not repeat warnings');
 $changed = $calculator->evaluate([...$before, 'gapok' => '1000001', 'cash_bon' => ''], false, ['before' => $before]);
-$check($changed['calculation_version'] === 'accounting_v2' && $changed['values']['tbersih'] === '1000001', 'Manual edit upgrades calculation version');
+$check($changed['calculation_version'] === 'accounting_v4' && $changed['values']['tbersih'] === '1000001', 'Manual edit upgrades calculation version');
 $check($changed['values']['cash_bon'] === null, 'Unchanged legacy NULL field is retained during another manual edit');
 $saved = [...$base, ...$changed['values'], 'calculation_version' => $changed['calculation_version'], 'calculation_snapshot' => json_encode($changed['snapshot'])];
 $unchangedV2 = $calculator->evaluate($saved, false, ['before' => $saved]);

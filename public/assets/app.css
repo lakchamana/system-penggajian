@@ -254,6 +254,10 @@
  .report-table th,.report-table td{padding:1.3mm;border:.5pt solid #000;background:#fff!important;color:#000!important;white-space:normal}
  .report-table .amount{font-size:8pt;white-space:nowrap}
  .report-table .report-print-heading>th{border:0;padding:0 0 3mm}
+ .detailed-print .report-print-heading>th{padding-bottom:1.5mm}
+ .detailed-print .print-document-heading{padding-bottom:1.5mm}
+ .detailed-print .print-document-heading h2{margin-bottom:1mm}
+ .detailed-print .print-document-heading p{margin-block:.5mm}
  .report-subtotal td,.report-table tfoot td{font-weight:700}
  .table-responsive{overflow:visible!important}
  thead{display:table-header-group}tfoot{display:table-row-group}
@@ -584,7 +588,11 @@ body:has(.payroll-dialog[open]) {overflow: hidden}
     outline: 2px solid var(--payroll-green);
     outline-offset: 1px;
 }
-.payroll-amount .form-control[readonly] {
+.payroll-amount-editable {
+    border-color: #82b49e;
+    background: #f3faf6;
+}
+.payroll-amount .form-control {
     width: 100%;
     min-width: 0;
     min-height: 0;
@@ -767,7 +775,7 @@ body:has(.payroll-dialog[open]) {overflow: hidden}
         min-height: clamp(33px, calc((100dvh - 430px) / 10), 50px);
     }
     .payroll-amount {gap: 6px; padding-inline-start: 9px}
-    .payroll-amount .form-control[readonly] {height: 29px; padding-inline-end: 8px}
+    .payroll-amount .form-control {height: 29px; padding-inline-end: 8px}
     .payroll-subtotal {min-height: 40px; padding-inline: 11px}
 
     .total-panel {

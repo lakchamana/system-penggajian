@@ -29,7 +29,9 @@ final class LegacyMapping
         $operation('penghasilan', PayrollFields::columns(), ['nip', 'bulan', 'tahun'], ['nip' => ['karyawan', 'nip']]);
         $tables['dbo.tunj_harian']['reason'] = 'Master tarif lama tetap dipertahankan; perhitungan transaksi memakai tarif harian pada karyawan.';
         $tables['dbo.tunj_lembur']['reason'] = 'Master tarif lama tetap dipertahankan; perhitungan transaksi memakai tarif lembur pada karyawan.';
-        $tables['dbo.tabungan']['reason'] = 'Master lama dipertahankan; nilai tabungan transaksi tidak diisi ulang otomatis dari master ini.';
+        $tables['dbo.tabungan']['reason'] = 'Master Tabungan per karyawan digunakan untuk transaksi baru.';
+        $tables['dbo.p_bank']['reason'] = 'Data master pinjaman bank disimpan untuk penelusuran histori.';
+        $tables['dbo.p_lain']['reason'] = 'Data master lama disimpan untuk penelusuran. Potongan lain-lain diisi pada transaksi.';
         $tables['dbo.pgw$'] = self::archive(['nip', 'nama', 'kd_bagian', 'gapok', 't_jabatan', 't_harian', 't_lembur'], 'reference', 'Referensi karyawan terpisah; identitas tidak otomatis disamakan dengan master karyawan aktif.');
         $tables['dbo.sheet1$'] = self::archive(['nama', 'nip', 'f3', 'kd_bagian'], 'reference', 'Referensi lembar kerja; bukan master aktif dan tidak digunakan sebagai tarif atau potongan.');
         $tables['dbo.orang'] = self::archive(['id_user', 'nama_user'], 'legacy_users', 'Identitas pengguna lama tanpa kredensial login aplikasi baru; dipertahankan sebagai arsip.');

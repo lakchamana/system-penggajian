@@ -274,9 +274,9 @@ Metadata berikut merupakan tambahan aplikasi pada tabel `penghasilan`, bukan kol
 
 | Kolom tambahan | Tipe MySQL | NULL | Default | Fungsi |
 |---|---|---|---|---|
-| `calculation_version` | `VARCHAR(24)` | Tidak | `legacy_v1` | Menandai semantik perhitungan; transaksi baru/perubahan hitung memakai `accounting_v2` |
+| `calculation_version` | `VARCHAR(24)` | Tidak | `legacy_v1` | Menandai aturan perhitungan. Transaksi baru dan perubahan perhitungan memakai `accounting_v4`. |
 | `calculation_snapshot` | `JSON` | Ya | `NULL` | Dasar perhitungan: versi kebijakan, mode, periode, kuantitas, sumber tarif dan aturan yang digunakan |
 
 `scripts/migrate-accounting.php` menambahkan kolom yang belum tersedia tanpa menghitung ulang nominal. `scripts/install.php` memanggil migrasi ini untuk instalasi baru maupun skema yang sudah ada. Nilai `NULL` pada snapshot histori berarti dasar tarif historis belum tersedia; aplikasi tidak menyimpulkannya dari master saat ini. Jika histori disimpan tanpa perubahan komponen, nominal dan versi tetap mengikuti record sebelumnya.
 
-Versi `accounting_v2` menghitung total dari komponen yang telah dibulatkan ke rupiah. Master `p_lain` mengisi `plain` (potongan), sedangkan `lain1` tetap kolom penghasilan manual. Ini tidak mengubah binding atau nominal sumber yang disimpan dalam arsip `legacy_records`.
+Versi `accounting_v4` melanjutkan pembulatan setiap komponen ke rupiah sebelum penjumlahan. Untuk transaksi baru, master `tabungan` memasok Tabungan dan master `tunj_lain` memasok Tunjangan Lain-lain (`lain1`) per NIP. Penghasilan lain-lain (`lain_lain`) dan Potongan lain-lain (`plain`) diisi langsung pada transaksi. Kolom `arisan` menyimpan potongan Pinjaman Bank historis dan tetap tersedia di arsip `legacy_records`.

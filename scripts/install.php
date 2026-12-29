@@ -12,6 +12,7 @@ $db = Database::connection();
 foreach (array_filter(array_map('trim', explode(';', file_get_contents(BASE_PATH . '/database/schema.sql')))) as $statement) {
     $db->query($statement);
 }
+require __DIR__.'/migrate-tunj-lain.php';
 foreach (['tunj_harian','tunj_konsumsi','tunj_lembur','tunj_infal','tunj_overtime'] as $table) {
     $db->exec("CREATE TABLE IF NOT EXISTS `$table` (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,kd_bagian VARCHAR(5) NOT NULL,jumlah DECIMAL(18,0) NULL DEFAULT 0,UNIQUE KEY uq_bagian(kd_bagian)) ENGINE=InnoDB");
 }

@@ -10,7 +10,10 @@ $rateFields = [
     ['tunj_konsumsi', 'jumlah', 'Tarif konsumsi bagian'],
     ['tunj_infal', 'jumlah', 'Tarif infal bagian'],
     ['tunj_overtime', 'jumlah', 'Tarif overtime bagian'],
+    ['tunj_lain', 'jumlah', 'Tunjangan Lain-lain dari Master'],
+    ['tabungan', 'jumlah', 'Tabungan dari Master'],
 ];
+$optionalRateTables = ['tunj_lain', 'tabungan'];
 $showRates = !empty($snapshot['sources']);
 $periodYear = filter_var($values['tahun'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1900, 'max_range' => 9999]]);
 $periodLabel = $periodYear && $periodQuery['bulan'] >= 1 && $periodQuery['bulan'] <= 12
@@ -113,7 +116,7 @@ $net = (float)($values['tbersih'] ?? 0);
                 <div class="payroll-columns">
                     <?php foreach ([
                         ['payroll-income', 'Penghasilan', 'plus', PayrollFields::INCOME, 'tpenghasilan'],
-                        ['payroll-deductions', 'Potongan', 'minus', PayrollFields::DEDUCTIONS, 'tpotongan'],
+                        ['payroll-deductions', 'Potongan', 'minus', PayrollFields::visibleDeductions(PayrollFields::DEDUCTIONS, $before ? [$before] : []), 'tpotongan'],
                     ] as [$card, $heading, $symbol, $fields, $total]): ?>
                         <section class="<?=e($card)?>" aria-labelledby="<?=e($card)?>-title">
                             <div class="payroll-column-heading">
@@ -123,13 +126,20 @@ $net = (float)($values['tbersih'] ?? 0);
                             </div>
                             <div class="payroll-amounts">
                                 <?php foreach ($fields as $field => $label): ?>
+                                    <?php $editableAmount = isset(PayrollFields::MANUAL_AMOUNTS[$field]); ?>
                                     <div class="payroll-field">
                                         <label for="payroll-<?=e($field)?>"><?=e($label)?></label>
-                                        <div class="payroll-amount">
+                                        <div class="payroll-amount<?=$editableAmount ? ' payroll-amount-editable' : ''?>">
                                             <span aria-hidden="true">Rp</span>
-                                            <input class="form-control" id="payroll-<?=e($field)?>" data-payroll-result="<?=e($field)?>"
-                                                   value="<?=e($inputValue($values[$field] ?? null) === '' ? '' : str_replace('Rp ', '', money($values[$field])))?>"
-                                                   placeholder="0" readonly>
+                                            <?php if ($editableAmount): ?>
+                                                <input class="form-control" id="payroll-<?=e($field)?>" name="<?=e($field)?>" type="text" inputmode="numeric"
+                                                       pattern="[0-9]{1,18}" maxlength="18" data-payroll-manual
+                                                       value="<?=e($values[$field] ?? '')?>" placeholder="0">
+                                            <?php else: ?>
+                                                <input class="form-control" id="payroll-<?=e($field)?>" data-payroll-result="<?=e($field)?>"
+                                                       value="<?=e($inputValue($values[$field] ?? null) === '' ? '' : str_replace('Rp ', '', money($values[$field])))?>"
+                                                       placeholder="0" readonly>
+                                            <?php endif; ?>
                                         </div>
                                     </div>
                                 <?php endforeach; ?>
@@ -149,10 +159,10 @@ $net = (float)($values['tbersih'] ?? 0);
                     <div class="payroll-rate-details">
                         <p>Tunjangan harian dihitung dari hari efektif. Konsumsi dihitung dari hari masuk. Lembur, infal, dan overtime mengikuti jumlah kegiatan. Potongan absensi memakai tarif harian untuk izin/alpha dan setengah tarif untuk sakit.</p>
                         <div id="rate-sources">
-                            <p data-rate-summary><?= $showRates ? ($confirmationToken ? 'Tarif Master untuk perhitungan ini' : 'Tarif saat transaksi disimpan') : ($id ? 'Rincian tarif transaksi ini belum tercatat.' : 'Tarif tampil setelah kehadiran diisi.') ?></p>
+                            <p data-rate-summary><?= $showRates ? ($confirmationToken && ($snapshot['mode'] ?? '') !== 'manual_adjustment' ? 'Tarif Master untuk perhitungan ini' : 'Tarif saat transaksi disimpan') : ($id ? 'Rincian tarif transaksi ini belum tercatat.' : 'Tarif tampil setelah kehadiran diisi.') ?></p>
                             <?php foreach ($rateFields as [$table, $field, $label]): ?>
-                                <?php $rate = $snapshot['sources'][$table][$field] ?? null; ?>
-                                <div data-rate-table="<?=e($table)?>" data-rate-field="<?=e($field)?>" <?=$showRates ? '' : 'hidden'?>>
+                                <?php $rate = $snapshot['sources'][$table][$field] ?? null; $optional = in_array($table, $optionalRateTables, true); ?>
+                                <div data-rate-table="<?=e($table)?>" data-rate-field="<?=e($field)?>" <?=$optional ? 'data-rate-optional' : ''?> <?=$showRates && (!$optional || isset($snapshot['sources'][$table])) ? '' : 'hidden'?>>
                                     <?=e($label)?> <span><?=$rate === null ? 'Belum diatur' : e(money($rate))?></span>
                                 </div>
                             <?php endforeach; ?>

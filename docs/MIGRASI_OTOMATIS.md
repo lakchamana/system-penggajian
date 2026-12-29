@@ -25,7 +25,7 @@ Sebelum mengubah MySQL, sistem membuat dump lengkap dan memulihkannya ke databas
 
 Metadata `app_settings` dengan kunci `legacy_migration_state:<SHA-256>` menyimpan versi pemetaan, identitas sumber, ID tujuan, dan hash pembanding. `migration_runs` mencatat hasil baru ketika keadaan berubah. Pengulangan dengan sumber/tujuan identik tidak menulis ulang data maupun metadata. Database yang telah memiliki arsip dari backup berbeda ditolak sebelum penulisan; gunakan database terpisah untuk sumber lain.
 
-Kalkulator tetap mengikuti pemetaan aplikasi: harian/lembur berasal dari tarif karyawan, konsumsi/infal/overtime dari bagian, dan potongan pribadi dari NIP. Tabel `tunj_harian`, `tunj_lembur`, serta `tabungan` tetap diimpor dan ditelusuri walaupun tidak dimuat sebagai default kalkulator. Binding `p_bjbs → pinjaman_bsm`, `p_bank → arisan`, dan `p_lain → plain` pada perhitungan baru tetap berlaku; histori tidak direklasifikasi.
+Kalkulator mengambil harian dan lembur dari tarif karyawan, konsumsi, infal, dan overtime dari bagian, serta nominal lain per NIP. Untuk transaksi baru, master `tabungan` mengisi Tabungan, `p_bjbs` mengisi Pot. BPJSTK, dan master lokal `tunj_lain` mengisi Tunjangan Lain-lain. Penghasilan lain-lain dan Potongan lain-lain diisi pada transaksi. Tabel `tunj_harian`, `tunj_lembur`, `p_bank`, dan `p_lain` tetap diimpor dan dapat ditelusuri pada data historis.
 
 ## Hasil dan penelusuran
 

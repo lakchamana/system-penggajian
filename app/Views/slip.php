@@ -49,7 +49,7 @@ $logo = $slipLogoUrl ?? url('public/assets/mutiara-hikmah-slip.jpg');
         </button>
         <div class="salary-slip-details" id="<?=e($detailsId)?>">
             <div class="salary-slip-breakdown">
-                <?php foreach (['Penghasilan' => PrintLayout::INCOME, 'Potongan' => PrintLayout::DEDUCTIONS] as $label => $fields): ?>
+                <?php foreach (['Penghasilan' => PrintLayout::INCOME, 'Potongan' => PayrollFields::visibleDeductions(PrintLayout::DEDUCTIONS, [$row])] as $label => $fields): ?>
                     <section class="salary-slip-components">
                         <h3><?=e($label)?></h3>
                         <dl class="salary-slip-lines">

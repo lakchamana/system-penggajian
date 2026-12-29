@@ -24,7 +24,7 @@ $submit = match ($mode) { 'setup' => 'Buat akun pengelola', 'forgot' => 'Kirim t
     <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="app-base-path" content="<?=e(app_base_path())?>">
     <title><?=e($title)?> · Mutiara Hikmah</title>
-    <link rel="icon" type="image/jpeg" href="<?=e($brandLogo)?>">
+    <?php require __DIR__.'/favicon.php'; ?>
     <link rel="stylesheet" href="<?=e(url('public/assets/vendor/bootstrap.min.css'))?>">
     <link rel="stylesheet" href="<?=e(url('public/assets/app.css',['v'=>(string)filemtime(BASE_PATH.'/public/assets/app.css')]))?>">
 </head>

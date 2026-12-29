@@ -74,10 +74,10 @@ test.describe.serial('Penggajian with restored source fixtures',()=>{
  });
  test('all legacy master modules and full migration archive',async({page})=>{
   test.setTimeout(60000);
-  const modules=['bagian','karyawan','tunj_konsumsi','tunj_lembur','tunj_infal','tunj_overtime','tunj_jam','p_anak','p_bjbs','p_bank','p_lunak','p_lain'];
+  const modules=['bagian','karyawan','tunj_konsumsi','tunj_lembur','tunj_infal','tunj_overtime','tunj_jam','tunj_lain','p_anak','p_bjbs','p_lunak','tabungan'];
   for(const key of modules){
    const response=await page.goto('/master/'+key);expect(response.status()).toBe(200);await expect(page.locator('h1')).toBeVisible();
-   const employees=['karyawan','tunj_jam','p_anak','p_bjbs','p_bank','p_lunak','p_lain'].includes(key);
+   const employees=['karyawan','tunj_jam','tunj_lain','p_anak','p_bjbs','p_lunak','tabungan'].includes(key);
    if(employees){
     await expect(page.locator('#master-search')).toHaveAttribute('data-employee-dropdown');
     const rows=page.locator('#master-search-options .dropdown-item');await expect(rows.locator('.employee-option-name')).toHaveCount(await rows.count());await expect(rows.locator('.employee-option-nip')).toHaveCount(await rows.count());await expect(rows.locator('.employee-option-department')).toHaveCount(await rows.count());
@@ -245,7 +245,7 @@ test.describe.serial('Penggajian with restored source fixtures',()=>{
   const types=['slip_karyawan','slip_bagian','rekap_bagian','rekap_periode','rekap_periode_bagian','absensi','gapok'];
   for(const type of types){await page.goto(`/laporan?type=${type}&bulan=9&tahun=2025&dari_bulan=12&dari_tahun=2024&sampai_bulan=2&sampai_tahun=2025&view=1`);await expect(page.getByRole('button',{name:'Cetak / Simpan PDF'})).toBeVisible();if(type.startsWith('slip'))await expect(page.getByRole('table',{name:'Daftar slip gaji'})).toBeVisible();else await expect(page.locator('.report-table')).toBeVisible();}
   await page.goto('/laporan?type=rekap_periode&dari_bulan=12&dari_tahun=2025&sampai_bulan=1&sampai_tahun=2025&view=1');await expect(page.locator('.alert-danger')).toContainText('tidak boleh melewati');
-  await page.goto('/laporan?type=rekap_bagian&bulan=9&tahun=2025&rincian=1&view=1');expect(await page.locator('.detailed-screen .report-table thead tr:last-child th').count()).toBe(35);await page.emulateMedia({media:'print'});await expect(page.locator('.sidebar')).toBeHidden();await page.pdf({path:'storage/qa/rekap-rinci.pdf',format:'A4',landscape:true,printBackground:true});
+  await page.goto('/laporan?type=rekap_bagian&bulan=9&tahun=2025&rincian=1&view=1');await expect(page.locator('.detailed-screen .report-table thead tr:last-child th')).toHaveCount(34);await expect(page.locator('.detailed-screen th[data-field=arisan]')).toHaveCount(0);await page.emulateMedia({media:'print'});await expect(page.locator('.sidebar')).toBeHidden();await page.pdf({path:'storage/qa/rekap-rinci.pdf',format:'A4',landscape:true,printBackground:true});
  });
  test('mobile layout, employee dropdown, empty state, CSRF and file protection',async({page})=>{
   await page.setViewportSize({width:390,height:844});await page.goto('/admin');await page.getByRole('button',{name:'Buka navigasi'}).click();await expect(page.locator('body')).toHaveClass(/sidebar-open/);await page.keyboard.press('Escape');await expect(page.locator('body')).not.toHaveClass(/sidebar-open/);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();await page.getByRole('button',{name:'Pilih bulan',exact:true}).click();await page.locator('.period-month-menu').getByRole('button',{name:'September',exact:true}).click();await page.locator('#period-year').fill('2025');await page.getByRole('button',{name:'Terapkan periode',exact:true}).click();await expect(page.getByText('Periode September 2025',{exact:true})).toBeVisible();await page.screenshot({path:'storage/qa/dashboard-mobile.png',fullPage:true});

@@ -95,7 +95,7 @@ final class MasterController extends Controller {
         }
 
         // A payroll or component writer must lock this employee before inserting a reference.
-        foreach (['penghasilan','tunj_jam','p_anak','p_bjbs','p_bank','p_lunak','p_lain','tabungan'] as $table) {
+        foreach (['penghasilan','tunj_jam','tunj_lain','p_anak','p_bjbs','p_bank','p_lunak','p_lain','tabungan'] as $table) {
             $query = $db->prepare("SELECT 1 FROM `$table` WHERE nip=? LIMIT 1 FOR SHARE");
             $query->execute([$employee['nip']]);
             if ($query->fetchColumn() === false) continue;
