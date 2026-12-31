@@ -32,7 +32,7 @@ def verify_receipt(page, person, filename, index):
         formatted = f"{int(value):,}".replace(",", ".")
         expected = "-Rp " + formatted[1:] if formatted.startswith("-") else formatted
         assert expected in flat or str(value) in flat, (filename, index, field, expected)
-    for label in ("Penghasilan bruto", "Total potongan", "Hari efektif", "Jumlah overtime", "Penerima", "Tambun"):
+    for label in ("GAJI BERSIH", "PENGHASILAN", "POTONGAN", "Penghasilan bruto", "Total potongan", "Hari efektif", "Jumlah overtime", "Penerima", "Tambun"):
         assert label in flat, (filename, index, label)
     for excluded in ("Filter laporan", "Cetak / Simpan PDF", "Ruang kerja", "Pratinjau", "Rincian gaji"):
         assert excluded not in flat, (filename, index, excluded)
@@ -63,6 +63,28 @@ for filename in sorted(output.glob("*.pdf")):
             if people:
                 person = people[index]
                 verify_receipt(page, fixture[person] if isinstance(person, str) else person, filename.name, index + 1)
+            else:
+                lines = {line.strip() for line in text.splitlines()}
+                salary_groups = {"PENGHASILAN", "POTONGAN", "GAJI BERSIH"}
+                if filename.stem == "gapok":
+                    expected_groups = {"PENGHASILAN", "TARIF", "TOTAL TETAP"}
+                elif filename.stem == "absensi":
+                    expected_groups = {"KEHADIRAN"}
+                elif filename.stem == "detailed":
+                    expected_groups = next(
+                        groups for suffix, groups in {
+                            " - PENGHASILAN": {"PENGHASILAN"},
+                            " - POTONGAN": {"POTONGAN"},
+                            " - KEHADIRAN DAN JUMLAH KEGIATAN": {"KEHADIRAN"},
+                            " - RINGKASAN PENGHASILAN": salary_groups,
+                        }.items() if any(line.endswith(suffix) for line in lines)
+                    )
+                else:
+                    expected_groups = salary_groups
+                heading_end = page.search_for("Dicetak oleh")[0].y1
+                group_text = " ".join(page.get_text(clip=fitz.Rect(0, heading_end, page.rect.width, heading_end + 60)).split())
+                missing = {label for label in expected_groups if label not in group_text}
+                assert not missing, (filename.name, index + 1, missing)
             margin = 12 * 72 / 25.4 - 2
             for x0, y0, x1, y1, word, *_ in page.get_text("words"):
                 assert x0 >= margin and y0 >= margin, (filename.name, "outside top/left", index + 1, word)

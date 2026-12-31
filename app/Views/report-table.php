@@ -1,4 +1,6 @@
 <?php
+$columns = $identity;
+foreach ($groups as $fields) $columns += $fields;
 $groupTotals=[];$lastGroup=null;
 $totalCell=static function(string $field,array $values) use($isSummable,$isNumber,$isMoney): string {
     if($isSummable($field))return $isMoney($field)?money($values[$field]??'0'):e($values[$field]??'0');
@@ -6,9 +8,25 @@ $totalCell=static function(string $field,array $values) use($isSummable,$isNumbe
 };
 ?>
 <div class="table-responsive"><table class="report-table">
-<thead><tr class="report-print-heading"><th colspan="<?=count($columns)+1?>"><?php require __DIR__.'/print-heading.php'; ?></th></tr><tr><th>No.</th><?php foreach($columns as $field=>$label):?>
-    <th data-field="<?=e($field)?>" class="<?=$isNumber($field)?'text-end':''?>"><?=e($label)?></th>
-<?php endforeach;?></tr></thead>
+<colgroup span="<?=count($identity)+1?>"></colgroup>
+<?php foreach ($groups as $fields): ?><colgroup span="<?=count($fields)?>"></colgroup><?php endforeach; ?>
+<thead>
+    <tr class="report-print-heading"><th colspan="<?=count($columns)+1?>"><?php require __DIR__.'/print-heading.php'; ?></th></tr>
+    <tr class="report-column-groups">
+        <th scope="col" rowspan="2">No.</th>
+        <?php foreach ($identity as $field => $label): ?>
+            <th scope="col" rowspan="2" data-field="<?=e($field)?>"><?=e($label)?></th>
+        <?php endforeach; ?>
+        <?php foreach ($groups as $title => $fields): ?>
+            <th scope="colgroup" colspan="<?=count($fields)?>"><?=e($title)?></th>
+        <?php endforeach; ?>
+    </tr>
+    <tr>
+        <?php foreach ($groups as $fields): foreach ($fields as $field => $label): ?>
+            <th scope="col" data-field="<?=e($field)?>" class="<?=$isNumber($field)?'text-end':''?>"><?=e($label)?></th>
+        <?php endforeach; endforeach; ?>
+    </tr>
+</thead>
 <tbody>
 <?php foreach($rows as $index=>$row):$group=(string)($row['kd_bagian']??'');
     if($lastGroup!==null && $group!==$lastGroup):?>

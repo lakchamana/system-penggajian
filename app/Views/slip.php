@@ -21,7 +21,7 @@ $logo = $slipLogoUrl ?? url('public/assets/mutiara-hikmah-slip.jpg');
 
     <div class="salary-slip-body">
         <div class="salary-slip-net<?=strlen($net) > 20 ? ' salary-slip-net-long' : ''?>">
-            <span>Gaji bersih</span>
+            <span>GAJI BERSIH</span>
             <strong data-slip-field="tbersih"><?=e($net)?></strong>
         </div>
 
@@ -49,7 +49,7 @@ $logo = $slipLogoUrl ?? url('public/assets/mutiara-hikmah-slip.jpg');
         </button>
         <div class="salary-slip-details" id="<?=e($detailsId)?>">
             <div class="salary-slip-breakdown">
-                <?php foreach (['Penghasilan' => PrintLayout::INCOME, 'Potongan' => PayrollFields::visibleDeductions(PrintLayout::DEDUCTIONS, [$row])] as $label => $fields): ?>
+                <?php foreach (['PENGHASILAN' => PrintLayout::INCOME, 'POTONGAN' => PayrollFields::visibleDeductions(PrintLayout::DEDUCTIONS, [$row])] as $label => $fields): ?>
                     <section class="salary-slip-components">
                         <h3><?=e($label)?></h3>
                         <dl class="salary-slip-lines">

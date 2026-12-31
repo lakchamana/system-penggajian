@@ -200,6 +200,7 @@
 .backup-progress h1{font-size:clamp(1.4rem,5vw,1.9rem);margin-bottom:1.25rem}
 .backup-progress-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.625rem}
 .backup-progress-actions .btn,.backup-sections .btn{min-height:44px}
+.master-email{display:block;min-width:9rem;max-width:18rem;overflow-wrap:anywhere}
 @media(max-width:760px){.backup-settings-form>div{flex:1 1 9rem}.backup-settings-form input{min-width:0}.backup-sections .panel-header{flex-wrap:wrap;gap:.75rem}.backup-sections .app-table td{min-width:5rem}}
 .migration-run+.migration-run{border-top:1px solid var(--border,#e4ece6)}
 .migration-run>summary,.migration-record>summary{display:flex;align-items:center;gap:14px;justify-content:space-between;padding:16px 0;cursor:pointer;list-style:none}
@@ -248,6 +249,8 @@
 .print-document-heading p{font-size:10pt;line-height:1.35;margin:1mm 0;color:#000}
 .print-document-heading .print-document-meta{font-size:9pt}
 .legacy-report-footer{font:10pt "Times New Roman",Times,serif;color:#000;margin:4mm 0 0}
+.report-column-groups th[scope=colgroup]{text-align:center;font-size:.8125rem;letter-spacing:.025em}
+.report-column-groups th[rowspan]{vertical-align:middle}
 @media print{
  @page{size:A4 landscape;margin:12mm}
  html,body{background:#fff!important;color:#000!important}
@@ -262,14 +265,16 @@
  .report-table{width:100%;border-collapse:collapse;font:8pt "Times New Roman",Times,serif;color:#000}
  .report-table th,.report-table td{padding:1.3mm;border:.5pt solid #000;background:#fff!important;color:#000!important;white-space:normal}
  .report-table .amount{font-size:8pt;white-space:nowrap}
+ .report-table .report-column-groups th[scope=colgroup]{font-size:8pt;font-weight:700;letter-spacing:normal}
  .report-table .report-print-heading>th{border:0;padding:0 0 3mm}
  .detailed-print .report-print-heading>th{padding-bottom:1.5mm}
+ .detailed-print .report-table thead tr:not(.report-print-heading)>th{padding-block:1mm}
  .detailed-print .print-document-heading{padding-bottom:1.5mm}
  .detailed-print .print-document-heading h2{margin-bottom:1mm}
  .detailed-print .print-document-heading p{margin-block:.5mm}
  .report-subtotal td,.report-table tfoot td{font-weight:700}
  .table-responsive{overflow:visible!important}
- thead{display:table-header-group}tfoot{display:table-row-group}
+ thead{display:table-header-group;break-inside:avoid}tfoot{display:table-row-group}
  tr{break-inside:avoid;page-break-inside:avoid}
  .print-report-section{break-before:page}.print-report-section:first-child{break-before:auto}
 }

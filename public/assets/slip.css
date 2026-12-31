@@ -417,15 +417,15 @@
         overflow-wrap: anywhere;
     }
 
-    .admin-slip-table th:first-child {
+    .admin-slip-table .report-column-groups > th:first-child {
         width: 23%;
     }
 
-    .admin-slip-table th:nth-child(2) {
+    .admin-slip-table .report-column-groups > th:nth-child(2) {
         width: 16%;
     }
 
-    .admin-slip-table th:last-child {
+    .admin-slip-table .report-column-groups > th:last-child {
         width: 7.5rem;
     }
 
@@ -590,11 +590,11 @@
         display: none;
     }
 
-    .admin-slip-table th:first-child {
+    .admin-slip-table .report-column-groups > th:first-child {
         width: 41%;
     }
 
-    .admin-slip-table th:last-child {
+    .admin-slip-table .report-column-groups > th:last-child {
         width: 5rem;
     }
 

@@ -2,10 +2,12 @@
 declare(strict_types=1);
 namespace App\Domain;
 final class MasterModules {
+    public const EMPLOYEE_DETAIL_LENGTHS = ['no_rek'=>32, 'email'=>254];
+
     public static function all(): array {
         $m = [
             'bagian'=>['title'=>'Data Bagian','singular'=>'bagian','group'=>'master','key'=>'kd_bagian','table'=>'bagian','fields'=>['kd_bagian'=>'Kode bagian','nama_bagian'=>'Nama bagian']],
-            'karyawan'=>['title'=>'Data Karyawan','singular'=>'karyawan','group'=>'master','key'=>'nip','table'=>'karyawan','fields'=>['nip'=>'NIP','nama'=>'Nama lengkap','kd_bagian'=>'Bagian','gapok'=>'Gaji pokok','t_jabatan'=>'Tunjangan jabatan','t_harian'=>'Tarif harian','t_lembur'=>'Tarif lembur']],
+            'karyawan'=>['title'=>'Data Karyawan','singular'=>'karyawan','group'=>'master','key'=>'nip','table'=>'karyawan','fields'=>['nip'=>'NIP','nama'=>'Nama lengkap','kd_bagian'=>'Bagian','gapok'=>'Gaji pokok','t_jabatan'=>'Tunjangan jabatan','t_harian'=>'Tarif harian','t_lembur'=>'Tarif lembur','no_rek'=>'No. Rek','email'=>'Email']],
         ];
         foreach (['lembur'=>'Lembur','infal'=>'Infal','overtime'=>'Overtime'] as $key=>$label) {
             $m['tunj_'.$key]=['title'=>'Tunjangan '.$label,'singular'=>'tarif tunjangan','group'=>'tunjangan','key'=>'kd_bagian','table'=>'tunj_'.$key,'fields'=>['kd_bagian'=>'Bagian','jumlah'=>'Nominal tarif']];

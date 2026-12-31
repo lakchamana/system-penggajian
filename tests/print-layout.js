@@ -62,15 +62,32 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await expect(page.locator('tbody')).not.toContainText('Bagian QA diubah');
     await require('./layout-refinement')(page,base,fixture,output);
     await require('./page-heading-cleanup')(page, base, fixture, output);
+    const salaryGroups = ['PENGHASILAN', 'POTONGAN', 'GAJI BERSIH'];
+    const expectGroups = async (table, groups) => {
+      const headings = table.locator('thead .report-column-groups th[scope="colgroup"]');
+      await expect(headings).toHaveText(groups);
+      expect(await table.evaluate(element => {
+        const heading = element.querySelector('.report-column-groups');
+        const span = Array.from(heading.cells).reduce((total, cell) => total + cell.colSpan, 0);
+        return span === element.tBodies[0].rows[0].cells.length;
+      })).toBe(true);
+    };
     const report = async (query, filename, checkScreen = async () => {}) => {
       await page.goto(base + '/laporan?' + new URLSearchParams({ bulan: '10', tahun: '2026', view: '1', ...query }));
       await expect(page.getByRole('button', { name: 'Cetak / Simpan PDF', exact: true })).toBeVisible();
       await expect(page.locator('[data-print-timestamp]').first()).toContainText(/\d{2}-[A-Z][a-z]{2}-\d{4}, \d{2}:\d{2}:\d{2} WIB/);
       const isSlip = query.type.startsWith('slip_');
       if (isSlip) {
-        await expect(page.getByRole('table', {name:'Daftar slip gaji'})).toBeVisible();
+        const list = page.getByRole('table', {name:'Daftar slip gaji'});
+        await expect(list).toBeVisible();
+        await expectGroups(list, salaryGroups);
         await expect(page.locator('[data-slip-print]')).toBeHidden();
         await expect(page.locator('#admin-slip-viewer')).toBeHidden();
+      } else {
+        const groups = query.type === 'absensi' ? ['KEHADIRAN']
+          : query.type === 'gapok' ? ['PENGHASILAN', 'TARIF', 'TOTAL TETAP']
+            : query.rincian === '1' ? ['KEHADIRAN', ...salaryGroups] : salaryGroups;
+        await expectGroups(page.locator('.report-table:visible'), groups);
       }
       await checkScreen();
       await page.evaluate(() => {
@@ -87,6 +104,15 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
         await expect(logo).toHaveAttribute('src', /\/mutiara-hikmah-slip\.jpg$/);
         await expect.poll(() => logo.evaluate(image => [image.naturalWidth, image.naturalHeight])).toEqual([447, 447]);
         await expect(page.locator('[data-slip-list]')).toBeHidden();
+        const slip = page.locator('[data-slip-print] .salary-slip').first();
+        await expect(slip.locator('.salary-slip-net span')).toHaveText('GAJI BERSIH');
+        await expect(slip.locator('.salary-slip-breakdown h3')).toHaveText(['PENGHASILAN', 'POTONGAN']);
+      } else if (query.rincian === '1') {
+        const tables = page.locator('.print-report-section .report-table');
+        const sections = [['PENGHASILAN'], ['POTONGAN'], ['KEHADIRAN'], salaryGroups];
+        for (const [index, groups] of sections.entries()) await expectGroups(tables.nth(index), groups);
+      } else {
+        await expect(page.locator('.report-table .report-column-groups')).toBeVisible();
       }
       await page.pdf({ path: path.join(output, filename + '.pdf'), preferCSSPageSize: true, printBackground: true, displayHeaderFooter: false, scale: 1 });
       await page.emulateMedia({media:'screen'});
@@ -169,6 +195,9 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     }
     await report({ type: 'rekap_periode', dari_bulan: '1', dari_tahun: '2010', sampai_bulan: '10', sampai_tahun: '2026', rincian: '1' }, 'detailed');
     await expect(page.locator('.detailed-print .print-report-section')).toHaveCount(4);
+    expect(await page.locator('.detailed-screen thead th[data-field]').evaluateAll(cells =>
+      cells.map(cell => cell.dataset.field).filter(field => ['tpenghasilan', 'tpotongan', 'tbersih'].includes(field))
+    )).toEqual(['tpenghasilan', 'tpotongan', 'tbersih']);
     await page.goto(base + '/transaksi?bulan=10&tahun=2026');
     await page.getByRole('link', { name: 'Slip ' + fixture.first.nip, exact: true }).click();
     await expect(page.locator('.slip')).toHaveCount(1);

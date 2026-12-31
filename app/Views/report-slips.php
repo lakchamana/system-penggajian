@@ -1,14 +1,21 @@
 <div class="admin-slip-results no-print" data-slip-list hidden>
     <table class="admin-slip-table">
         <caption class="visually-hidden">Daftar slip gaji</caption>
+        <colgroup span="2"></colgroup>
+        <colgroup></colgroup><colgroup></colgroup><colgroup></colgroup><colgroup></colgroup>
         <thead>
+            <tr class="report-column-groups">
+                <th scope="col" rowspan="2">Karyawan</th>
+                <th scope="col" rowspan="2" class="admin-slip-secondary">Bagian</th>
+                <th scope="colgroup" class="admin-slip-secondary">PENGHASILAN</th>
+                <th scope="colgroup" class="admin-slip-secondary">POTONGAN</th>
+                <th scope="colgroup">GAJI BERSIH</th>
+                <th scope="col" rowspan="2"><span class="visually-hidden">Aksi</span></th>
+            </tr>
             <tr>
-                <th scope="col">Karyawan</th>
-                <th scope="col" class="admin-slip-secondary">Bagian</th>
                 <th scope="col" class="admin-slip-secondary admin-slip-money">Bruto</th>
-                <th scope="col" class="admin-slip-secondary admin-slip-money">Potongan</th>
-                <th scope="col" class="admin-slip-money">Gaji bersih</th>
-                <th scope="col"><span class="visually-hidden">Aksi</span></th>
+                <th scope="col" class="admin-slip-secondary admin-slip-money">Total</th>
+                <th scope="col" class="admin-slip-money">Bersih</th>
             </tr>
         </thead>
         <tbody>

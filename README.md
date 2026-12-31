@@ -224,6 +224,8 @@ Pada `accounting_v4`, nominal setiap komponen dibulatkan ke rupiah sebelum dijum
 
 Untuk instalasi lama, jalankan `php scripts/migrate-tunj-lain.php` setelah memastikan koneksi database tujuan. Skrip menyiapkan Master Tunjangan Lain-lain dan menyelaraskan aturan pencocokan NIP dengan tabel karyawan. Installer menjalankannya pada instalasi baru.
 
+Untuk memperbarui **Data Karyawan** di instalasi lama, buat backup terverifikasi, lalu jalankan `php scripts/migrate-employee-details.php` dari terminal Laragon. Kolom **No. Rek** dan **Email** bersifat opsional. Nomor rekening disimpan sebagai teks agar nol di depan tetap utuh, dan alamat email hanya menjadi data kontak. Buat backup terverifikasi baru setelah migrasi agar tersedia cadangan dengan skema terbaru di **Backup & Restore**.
+
 Dashboard menghitung penerima berdasarkan NIP unik yang benar-benar memiliki transaksi pada periode/bagian terpilih. Rekap gaji pokok menjumlahkan gaji pokok + jabatan. Tarif harian dan lembur ditampilkan sebagai tarif.
 
 Peringatan kehadiran belum lengkap atau hitung ulang transaksi lama perlu dikonfirmasi sebelum disimpan. Jika tarif Master atau transaksi berubah setelah pratinjau, admin perlu meninjau hasil terbaru.
@@ -234,7 +236,7 @@ Peringatan kehadiran belum lengkap atau hitung ulang transaksi lama perlu dikonf
 
 Laporan **Slip Gaji** dan **Slip Gaji per Bagian** memakai template yang sama dengan portal karyawan. Di admin, pilih **Lihat slip** dari daftar ringkas untuk membuka panel detail. **Cetak / Simpan PDF** memuat semua slip sesuai filter. Slip cetak dan unduhan memakai **A4 portrait**, margin 12 mm, satu transaksi per lembar, dan watermark logo yayasan di tengah halaman. Nama pada bagian Accounting mengikuti admin yang terakhir menyimpan transaksi. Untuk slip lama tanpa admin yang tercatat, isi PAYSLIP_ADMIN_USERNAME di .env dengan ID pengguna superadmin aktif. Jika kosong atau akun tidak tersedia, aplikasi memakai superadmin aktif dengan ID terkecil. Lokasi Tambun diatur melalui `App\Domain\PrintLayout::LOCATION`. Tanggal dan jam cetak menggunakan zona waktu **WIB**.
 
-Rekap tetap memakai **A4 landscape**. Judul, periode, nama petugas, jam cetak, dan kepala tabel diulang pada halaman lanjutan. Rincian lengkap tetap dipisah menjadi penghasilan, potongan, kehadiran, dan ringkasan. Pada dialog cetak Chrome, gunakan skala **100%**, ukuran kertas sesuai dokumen, dan nonaktifkan header/footer bawaan browser.
+Rekap memakai **A4 landscape**. Kepala tabel mengelompokkan penghasilan, potongan, dan gaji bersih sesuai kolom yang tersedia. Judul, periode, nama petugas, jam cetak, dan kedua baris kepala tabel diulang pada halaman lanjutan. Rincian lengkap dicetak dalam bagian penghasilan, potongan, kehadiran, dan ringkasan. Pada dialog cetak Chrome, gunakan skala **100%**, ukuran kertas sesuai dokumen, dan nonaktifkan header/footer bawaan browser.
 
 Jalankan `npm run test:print` dari terminal Laragon untuk memeriksa tujuh laporan dan kedua pintasan slip. Pengujian ini membuat database sementara dengan nama acak `penggajian_print_test_*`, hanya berisi fixture sintetis, lalu menghapusnya setelah selesai. PDF uji disimpan di `storage/qa/print/`. Pemeriksaan ukuran kertas, jumlah halaman, pengulangan judul, kelengkapan teks, serta gambar hasil render dapat dijalankan dengan `python tests/verify-print-pdfs.py` setelah paket Python `pymupdf` tersedia. Pengujian cetak tidak memerlukan backup SQL Server dan tidak mengubah database aplikasi utama.
 

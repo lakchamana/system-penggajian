@@ -25,6 +25,8 @@ module.exports=async function onboarding({admin,base,newPage,fixture,output,star
  await expect(admin.getByText('Karyawan masuk dengan NIP.',{exact:true})).toBeVisible();
  await expect(admin.locator('.master-form-panel .form-note')).toHaveCount(0);
  await expect(admin.locator('.master-form-panel input[name=username],.master-form-panel input[type=password]')).toHaveCount(0);
+ await expect(admin.getByRole('columnheader',{name:'No. Rek',exact:true})).toBeVisible();
+ await expect(admin.getByRole('columnheader',{name:'Email',exact:true})).toBeVisible();
  for(const width of [1440,1024,390,360]){
   await admin.setViewportSize({width,height:1000});
   if(width<=760)await expect.poll(()=>admin.locator('#sidebar').evaluate(sidebar=>sidebar.getBoundingClientRect().right)).toBeLessThanOrEqual(1);
@@ -32,16 +34,32 @@ module.exports=async function onboarding({admin,base,newPage,fixture,output,star
   await admin.screenshot({path:path.join(output,`add-employee-${width}.png`),fullPage:true});
  }
  await admin.setViewportSize({width:1440,height:1000});const data=payload('00077');await fill(admin,data);
+ const details={no_rek:'000123456789',email:'pegawai.qa@example.test'};
+ await admin.getByLabel('No. Rek',{exact:true}).fill(details.no_rek);
+ await admin.getByLabel('Email',{exact:true}).fill(details.email);
  const before=snapshot();await admin.getByRole('button',{name:'Simpan Karyawan & Akun',exact:true}).click();await expect(admin).toHaveURL(base+'/master/karyawan');
  await expect(admin.locator('#feedback-modal .feedback-message')).toContainText('Karyawan dan akun sudah dibuat.');await closeFeedback(admin);
  const created=snapshot(),employee=created.employees.find(row=>row.nip===data.nip),account=created.accounts.find(row=>row.username===data.nip);
  expect(employee).toBeDefined();expect(Number(account.employee_id)).toBe(Number(employee.id));expect(Number(account.is_active)).toBe(1);expect(Number(account.must_change_password)).toBe(1);expect(created.slips.some(row=>row.nip===data.nip)).toBe(false);
+ expect(employee).toMatchObject(details);
  expect(created.accounts.length).toBe(before.accounts.length+1);expect(created.creation_audit.length).toBe(before.creation_audit.length+2);
+ await admin.goto(base+'/master/karyawan?q=00077');
+ await expect(admin.locator('tbody')).toContainText(details.no_rek);
+ await expect(admin.locator('tbody')).toContainText(details.email);
+ await admin.getByRole('link',{name:'Ubah 00077',exact:true}).click();
+ await expect(admin.getByLabel('No. Rek',{exact:true})).toHaveValue(details.no_rek);
+ await expect(admin.getByLabel('Email',{exact:true})).toHaveValue(details.email);
  await admin.goto(base+'/akun-karyawan?q=00077');await admin.getByRole('button',{name:'Lihat Password',exact:true}).click();await expect(admin.locator('#reveal-password-value')).toHaveText('Mutiara@2026!');
  await admin.locator('#employee-password-modal .modal-footer button').click();await expect(admin.locator('#employee-password-modal')).toBeHidden();
  const token=await csrf(admin),child=await newPage();await login(child,base,'00077','Mutiara@2026!');await expect(child).toHaveURL(base+'/karyawan/slip');await later(child);
  await expect(child.locator('.employee-slip-placeholder')).toContainText('belum tersedia.');await expect(child.locator('.sidebar-note')).toHaveCount(0);
+ expect((await child.request.get(base+'/master/karyawan',{headers:{'X-Requested-With':'XMLHttpRequest'}})).status()).toBe(401);
  expect((await save(child,base,payload('00078'),await csrf(child))).status()).toBe(401);
+ for (const invalid of [{no_rek:'12A3'},{no_rek:'0'.repeat(33)},{email:'pegawai@'},{'email[]':'pegawai@example.test'}]) {
+  const rejectedBefore=snapshot();
+  expect((await save(admin,base,{...payload('00078'),...invalid},token)).status()).toBe(422);
+  unchanged(rejectedBefore,snapshot(),'00078');
+ }
  const badCsrfBefore=snapshot();expect((await save(admin,base,payload('00078'),'bad')).status()).toBe(419);unchanged(badCsrfBefore,snapshot(),'00078');
  const duplicateBefore=snapshot();expect((await save(admin,base,data,token)).status()).toBe(422);expect(snapshot().account_fingerprints).toEqual(duplicateBefore.account_fingerprints);expect(snapshot().employees).toEqual(duplicateBefore.employees);
  fixture('username_collision');const collisionBefore=snapshot();expect((await save(admin,base,payload('QACOLLISION'),token)).status()).toBe(422);
@@ -51,10 +69,18 @@ module.exports=async function onboarding({admin,base,newPage,fixture,output,star
  // Editing preserves both personal credentials and the current employee session.
  await child.goto(base+'/karyawan/ubah-password');await expect(child.locator('.sidebar-note')).toHaveCount(0);await changePassword(child,'Mutiara@2026!','Pribadi77!');await expect(child).toHaveURL(base+'/karyawan/slip');await closeFeedback(child);
  const personal=snapshot();expect((await save(admin,base,{...data,id:String(employee.id),nama:'QA Nama Diperbarui'},token)).ok()).toBe(true);
+ expect(snapshot().employees.find(row=>row.id===employee.id)).toMatchObject(details);
  expect(snapshot().account_fingerprints).toEqual(personal.account_fingerprints);await child.goto(base+'/karyawan/slip');await expect(child).toHaveURL(base+'/karyawan/slip');
+ const revised={no_rek:'000223456789',email:'pegawai.baru@example.test'};
+ expect((await save(admin,base,{...data,id:String(employee.id),...revised},token)).ok()).toBe(true);
+ expect(snapshot().employees.find(row=>row.id===employee.id)).toMatchObject(revised);
+ expect((await save(admin,base,{...data,id:String(employee.id),no_rek:'',email:''},token)).ok()).toBe(true);
+ expect(snapshot().employees.find(row=>row.id===employee.id)).toMatchObject({no_rek:null,email:null});
+ expect(snapshot().account_fingerprints).toEqual(personal.account_fingerprints);
  await admin.request.post(base+'/akun-karyawan',{headers:{'X-Requested-With':'XMLHttpRequest'},form:{_csrf:token,action:'set_active',id:account.id,is_active:'0'}});
  const inactive=snapshot();expect((await save(admin,base,{...data,id:String(employee.id)},token)).ok()).toBe(true);expect(snapshot().account_fingerprints).toEqual(inactive.account_fingerprints);
  const legacy=inactive.employees.find(row=>row.nip==='00042');expect((await save(admin,base,{...payload('00042',legacy.nama),id:String(legacy.id)},token)).ok()).toBe(true);expect(snapshot().accounts.some(row=>Number(row.employee_id)===Number(legacy.id))).toBe(false);
+ expect(snapshot().employees.find(row=>row.id===legacy.id)).toMatchObject({no_rek:null,email:null});
  // Exercise real HTTP requests with unavailable/invalid encryption and initial-password configuration.
  for(const [index,overrides] of [{EMPLOYEE_PASSWORD_KEY:' '},{EMPLOYEE_PASSWORD_KEY:'invalid'},{EMPLOYEE_INITIAL_PASSWORD:' '}].entries()){
   const port=await freePort(),address=`http://127.0.0.1:${port}/`+new URL(base).pathname.split('/').filter(Boolean).join('/');
@@ -84,5 +110,5 @@ module.exports=async function onboarding({admin,base,newPage,fixture,output,star
   expect(mode).toEqual({id:'0',title:'Tambah Karyawan',message:'Karyawan belum tersimpan. Hubungi pengelola aplikasi.',modalEvents:[]});
   unchanged(failureBefore,snapshot(),failedData.nip);
  }
- console.log('PASS: one-form employee/account creation; leading zeroes; credentials and reminder; no payroll generated; duplicate/CSRF/role rejection; atomic rollback including audit failure; editing preserves password/status/sessions; no bulk accounts; desktop/mobile forms.');
+ console.log('PASS: employee and account creation, optional bank and email validation, old forms and accounts preserved, CSRF and role checks, atomic rollback, desktop and mobile forms.');
 };

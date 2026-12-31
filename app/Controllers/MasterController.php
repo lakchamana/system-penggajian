@@ -34,6 +34,21 @@ final class MasterController extends Controller {
                 }
                 $data=[];
                 foreach($meta['fields'] as $field=>$label) {
+                    if (isset(MasterModules::EMPLOYEE_DETAIL_LENGTHS[$field])) {
+                        if (!array_key_exists($field, $_POST)) continue;
+                        $value = $_POST[$field];
+                        if (!is_string($value)) throw new \InvalidArgumentException("Isian $label tidak valid.");
+                        $value = trim($value);
+                        $maxLength = MasterModules::EMPLOYEE_DETAIL_LENGTHS[$field];
+                        if ($value !== '' && $field === 'no_rek' && (!ctype_digit($value) || strlen($value) > $maxLength)) {
+                            throw new \InvalidArgumentException("No. Rek harus berisi angka, maksimal $maxLength digit.");
+                        }
+                        if ($value !== '' && $field === 'email' && (strlen($value) > $maxLength || !filter_var($value, FILTER_VALIDATE_EMAIL))) {
+                            throw new \InvalidArgumentException('Masukkan alamat email yang valid.');
+                        }
+                        $data[$field] = $value === '' ? null : $value;
+                        continue;
+                    }
                     $v=trim((string)($_POST[$field]??''));
                     if(MasterModules::monetary($field)) {if(!preg_match('/^\d{1,18}$/',$v))throw new \InvalidArgumentException("$label harus berupa bilangan bulat positif atau nol, maksimal 18 digit.");$v=bcadd($v,'0',0);}
                     else {if($v==='')throw new \InvalidArgumentException("$label wajib diisi.");$max=match($field){'nip'=>15,'kd_bagian'=>5,'nama'=>150,default=>100};if(mb_strlen($v)>$max)throw new \InvalidArgumentException("$label maksimal $max karakter.");}
@@ -41,7 +56,7 @@ final class MasterController extends Controller {
                 }
                 if($module!=='bagian' && isset($data['kd_bagian'])) {$q=$db->prepare('SELECT COUNT(*) FROM bagian WHERE kd_bagian=?');$q->execute([$data['kd_bagian']]);if(!$q->fetchColumn())throw new \InvalidArgumentException('Bagian tidak ditemukan.');}
                 if($module!=='karyawan' && isset($data['nip'])) {$q=$db->prepare('SELECT id FROM karyawan WHERE nip=? FOR SHARE');$q->execute([$data['nip']]);if($q->fetchColumn()===false)throw new \InvalidArgumentException('Karyawan tidak ditemukan.');}
-                $columns=array_keys($meta['fields']);$set=implode(',',array_map(static fn($f)=>"`$f`=?",$columns));$cols=implode('`,`',$columns);$marks=implode(',',array_fill(0,count($columns),'?'));
+                $columns=array_keys($data);$set=implode(',',array_map(static fn($f)=>"`$f`=?",$columns));$cols=implode('`,`',$columns);$marks=implode(',',array_fill(0,count($columns),'?'));
                 if($id){$before=$this->find($meta,$id);if(!$before)throw new \InvalidArgumentException('Data tidak ditemukan.');if($before[$meta['key']]!==$data[$meta['key']])throw new \InvalidArgumentException('Identitas data tidak dapat diganti saat mengubah data.');$q=$db->prepare("UPDATE `$table` SET $set WHERE id=?");$q->execute([...array_values($data),$id]);}
                 else {$before=null;$q=$db->prepare("INSERT INTO `$table` (`$cols`) VALUES($marks)");$q->execute(array_values($data));$id=(int)$db->lastInsertId();}
                 $createdAccount=$module==='karyawan' && $before===null;
@@ -49,7 +64,10 @@ final class MasterController extends Controller {
                     $accountId=(new EmployeeAccounts($db))->create($id);
                     $this->audit('create_employee_account','app_users',(string)$accountId);
                 }
-                $this->audit($before?'update':'create',$module,(string)$id,$before,$data);$db->commit();
+                $details = MasterModules::EMPLOYEE_DETAIL_LENGTHS;
+                $this->audit($before?'update':'create',$module,(string)$id,
+                    $before === null ? null : array_diff_key($before, $details), array_diff_key($data, $details));
+                $db->commit();
                 flash('success',$createdAccount?'Karyawan dan akun sudah dibuat. Lihat kata sandi awal di menu Akun Karyawan.':'Data berhasil disimpan.');redirect('/master/'.$module);
             } catch(\Throwable $e){
                 if($db->inTransaction())$db->rollBack();
@@ -118,7 +136,7 @@ final class MasterController extends Controller {
                 ['employee_id'=>$id,'is_active'=>(int)$account['is_active']]);
         }
         $db->prepare('DELETE FROM karyawan WHERE id=?')->execute([$id]);
-        $this->audit('delete','karyawan',(string)$id,$employee);
+        $this->audit('delete','karyawan',(string)$id,array_diff_key($employee, MasterModules::EMPLOYEE_DETAIL_LENGTHS));
         return ['success', $account ? 'Data karyawan dan akun berhasil dihapus.' : 'Data karyawan berhasil dihapus.'];
     }
 

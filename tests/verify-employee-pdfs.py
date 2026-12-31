@@ -23,7 +23,7 @@ def verify_receipt(page, filename):
     flat = " ".join(text.split())
     for label in (
         "SLIP GAJI Yayasan Mutiara Hikmah", "DUMMY001", "Accounting", "Penerima",
-        "Gaji bersih", "Penghasilan", "Potongan", "Hari efektif", "Nomor slip",
+        "GAJI BERSIH", "PENGHASILAN", "POTONGAN", "Hari efektif", "Nomor slip",
         "Kehadiran dan kegiatan", "Tambun", "WIB",
     ):
         assert label in flat, (filename, label)

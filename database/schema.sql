@@ -43,6 +43,8 @@ CREATE TABLE IF NOT EXISTS karyawan (
  t_jabatan DECIMAL(18,0) NULL DEFAULT 0,
  t_harian DECIMAL(18,0) NULL DEFAULT 0,
  t_lembur DECIMAL(18,0) NULL DEFAULT 0,
+ no_rek VARCHAR(32) NULL,
+ email VARCHAR(254) NULL,
  KEY ix_bagian(kd_bagian)
 ) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS tunj_jam (
